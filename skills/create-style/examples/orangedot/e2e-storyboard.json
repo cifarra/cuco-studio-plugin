@@ -1,0 +1,85 @@
+{
+ "sections": [
+  {
+   "text": "Grow it loud and grow it everywhere you go. Ideas need room to spread out.",
+   "media": [],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "Fresh ideas. Every day. Bloom.",
+   "media": [],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "Creative division lab. Printed by hand daily. Cut to every word.",
+   "media": [],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "Printed on the sticker in one ink. Real people, real streets.",
+   "media": [
+    {
+     "filePath": "projects/190/attached_media/s45.jpg",
+     "fileHash": "ac4ac9b4a7ad1ec28ca7172172d5ca78d029e0fc103cefd3f3832ca666fbb25c",
+     "originalName": "s45.jpg",
+     "fileSize": 97588,
+     "mimeType": "image/jpeg"
+    }
+   ],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "Pasted on the wall. Out in the street.",
+   "media": [
+    {
+     "filePath": "projects/190/attached_media/s916.jpg",
+     "fileHash": "16ad34480e311d4dfac503b08805a01808f108759ee5ba092c64b4bb7acf99ce",
+     "originalName": "s916.jpg",
+     "fileSize": 160622,
+     "mimeType": "image/jpeg"
+    }
+   ],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "",
+   "media": [
+    {
+     "filePath": "projects/190/attached_media/s11.jpg",
+     "fileHash": "0756abb59c697651902004191dd9e9df64dd4c2c2f4f514fbfe9fa966583f703",
+     "originalName": "s11.jpg",
+     "fileSize": 203669,
+     "mimeType": "image/jpeg"
+    }
+   ],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  },
+  {
+   "text": "",
+   "media": [],
+   "origin": "text",
+   "story_source": "text",
+   "language": "en",
+   "mute": true
+  }
+ ],
+ "soundtrack_duration": 0
+}

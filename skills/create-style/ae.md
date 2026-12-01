@@ -405,6 +405,30 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   flourish) starts from the "100" time. A fixed-duration write ran past short
   phrases and never reached its flourish.
 
+- **A full-frame slot doesn't need collapsing.** When `{shot}-text` is the shot's size and its
+  copies sit at identity, turn `collapseTransformation` off. AE then renders the nested comp
+  once per frame and every copy reuses it. Orangedot's three copies (outline, vinyl, ink) went
+  from 300 to 110 ms/frame. A collapsed copy re-renders the whole nested comp, expressions
+  included, once per copy.
+- **Benchmark cold.** Call `app.purge(PurgeTarget.ALL_CACHES)` before each `bench.jsx` run. A
+  second run reuses cached frames and read 54 ms for a comp that costs 300.
+- **Section-level type from inside textBlock.** In a Source Text expression,
+  `thisProperty.valueAtTime(t)` returns the PRE-expression (keyed) text. Read it at every
+  phrase start (the "0" markers) to fit the whole section from inside the layer: one zone,
+  each phrase's own size, and a stable envelope for everything around it. Another layer
+  reading `sourceText` only sees the post-expression text.
+- **Give a JSON guide layer a complete default text** (every field the consumers read). If a
+  consumer's expression evaluates once against `"{}"`, before the guide gets its own
+  expression, AE disables it permanently.
+- **The director's "100" hold marker repeats the last word's value.** Take word starts as the
+  markers whose value rises inside the phrase, or the last word looks like it starts again
+  2 frames before the next phrase.
+- **Non-ASCII literals in a `.jsx` loaded with `$.evalFile` are mis-decoded** (™ became "â„¢").
+  Write `\u2122` escapes, and set text inside the expression (`style.setText("\u2122")`).
+- **Exact advance widths beat estimates.** Dump them with fontTools into a JS object literal
+  ([examples/orangedot/metrics.py](./examples/orangedot/metrics.py)). The reflow can then set
+  the font size itself and fill a zone exactly; the director's width fit never needs to act.
+
 ## Motion (this is where styles live or die)
 
 **The world's process IS the motion.** Ink soaks and type appears where it soaks;

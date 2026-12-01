@@ -476,7 +476,8 @@ twice ([examples/fila20/REVIEW.md](./examples/fila20/REVIEW.md)).
    best match by media aspect ratio and by the section's AVERAGE phrase length
    (each sentence becomes a phrase; shots smaller than the longest phrase lose).
    So write it from the manifest: one section per shot, its sentences at or just
-   under that shot's `chars`, media at its `frame` aspect (no text for media-only shots). A 7-section test that ignored
+   under that shot's `chars` (punctuation counts: "Fresh ideas." is 12 characters and loses
+   to an 11-char shot), media at its `frame` aspect (no text for media-only shots). A 7-section test that ignored
    this never rendered 4 of HCD Smile's 7 shots. Sheet the
    whole video at 4 fps and look at the cuts: enter + exit dead air (an empty
    field) adds up fast. HCD Smile lost ~0.6 s per cut until enters were cut
@@ -528,6 +529,7 @@ Don't copy their look. The builds after the table are the current references.
 | [salf-29n](./examples/salf-29n/) | Extract light/ink reveal; bot-wall extraction; manifest-driven casting test | HCD Smile again (same engine, layouts, skeleton), plus baked content: a section counter, a date, the candidate's portrait |
 | [salf-cinta](./examples/salf-cinta/) | register from posters and reels; one device (tape) for type and media; a line layer per line, sized strips; the reflow read once (performance) | heavy italic caps on torn strips pulled in sideways and ripped off; tilted taped-up prints; hard cuts with everything in place; 6 shots |
 | [fila20](./examples/fila20/) | the brand's name as the world (row 20 → the cinema screen); traced vector logo; persistent logo; empty sections → brand shot; 24 fps. v2 (style 84): the motion system from fundamentals, with one masking motor, a shared-state transition, curves as keyframes on mainControl, a constant-speed whole-pixel credits roll and subtitle timing, measured A/B with `scope.py` | black masking re-framing a lit white screen to each phrase, closing to a scope band at every cut; end-credits roll; the logo ring as leader sweep and changeover cue; subtitles under or burned into stills |
+| [orangedot](./examples/orangedot/) | from one style frame (a type-specimen sticker sheet): a **live die-cut** (ae-techniques §14), so the sticker is an offset of its own ink; DIVIDE (every shot buds out of a seed dot and fuses back into it at the cut); the text comp IS the whole sticker (full frame, not collapsed: 3 copies, 1 render); section envelope plus a body that grows line by line with the voice; exact advance widths; braille of the phrase embossed at a constant rate | outlined grey stickers on a red-orange field; condensed black grotesk beside fused six-petal flowers; wide spread caps under a black conveyor strip; photos screen-printed in 3 inks in a black panel |
 
 The first world-first build is [letterpile](./examples/letterpile/): one style frame →
 BRAND (brief + world) → 7 shots, smoke-rendered through CucoStudio (style 78). Learn

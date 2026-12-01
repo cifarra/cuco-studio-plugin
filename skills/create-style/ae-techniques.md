@@ -554,6 +554,37 @@ Built in [examples/salf-29n/](./examples/salf-29n/) (`lumaFx`).
 
 ---
 
+## 14. Die-cut: a live sticker cut around its contents
+
+**Worlds:** stickers, labels, cut vinyl, die-cut packaging; anything whose silhouette is an
+offset of what's printed on it.
+
+**Stack:** three copies of one full-frame precomp (not collapsed). In the two cut copies:
+- Minimax Maximum on alpha (`-0001` 2, `-0003` 2), radius 0.45·R + C
+- Minimax Minimum, radius C (a closing: it fills gaps narrower than about 2C)
+- Gaussian Blur 1.5·R (`-0003` 0)
+- Levels (Individual Controls) `ADBE Pro Levels2`, alpha input black/white `-0032`/`-0033`
+  at 0.26/0.32. The low threshold expands the shape and rounds it.
+- On the outline copy only: Minimax +5 px. Then Fill with the ink (outline) or the vinyl.
+
+The third copy is the print. Offset it a few pixels for misregistration.
+
+- Minimax's square kernel alone gives stepped, boxy cuts. The blur and the low threshold
+  make them round.
+- A vinyl-coloured shape inside the precomp is invisible on the sticker but fills holes in
+  the cut. Grow it with the content.
+- Elements within about 2C of each other fuse with a gooey neck, and pinch off as they move
+  apart: that's the division mechanic.
+- Shrinking everything inside to a point leaves an R-sized dot, because the cut runs after
+  the transform. That dot is a free shared state for transitions.
+- Cost: about 110 ms/frame for the whole shot (three copies sharing one nested render).
+
+**Trinity:**
+- FORM: R and C, from a tight offset that follows every glyph to a gooey blob
+- PRESSURE: misregistration of the print copy, and more satellites
+
+See [examples/orangedot/](./examples/orangedot/) (`dieCut()`, `slotCopies()`).
+
 ## Further native vocabulary (not in the lab: verify before relying on it)
 
 Confirm params with an `app.effects` / property walk (see ae-context `aectx q`), and

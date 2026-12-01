@@ -255,7 +255,16 @@ Three rules that turned HCD v1's mediocre motion into v3's:
   shots: the mechanics give consistency, the layouts give variety.
 - **Transitions are one system.** The caster picks the shot order, so any shot must
   be able to follow any other. Passing through an empty field is one answer, not
-  the default.
+  the default. A shared state works better: every shot opens out of it and closes back
+  into it, so each cut is a match cut, taken at speed.
+- **The curve follows the object.**
+  - Machines (a motor, a roll, a clock arm) move at constant speed with short ramps.
+  - Designed arrivals decelerate (70–90% incoming influence). Departures accelerate into the cut.
+  - Duration grows with distance.
+  - Stage one thing at a time.
+
+  [animation-reference.md](./animation-reference.md) has the numbers. FILA20 v1 measured as
+  hold, cut, hold: the world was right and the motion was absent.
 
 ### 2c. Type lives in the world
 
@@ -402,6 +411,16 @@ Import and run one real E2E after the first two shots work, not at the end. The
 director's fit, casting and timing only show there: HCD Smile's dead air, ragged
 lines and mistimed writing never appeared in previews.
 
+**The feedback loop.** Keep `REVIEW.md` in the working folder, with one entry per round:
+- the user's words, verbatim
+- the measurement that explains them (scope numbers, frames)
+- the change
+- the measurement after, from the same storyboard as an A/B pair of arrangements
+
+Show the user the A/B and the numbers, not adjectives. Turn every correction into a check:
+a flag in `scope.py`, or a rule in this skill or its playbooks. That way nothing is learned
+twice ([examples/fila20/REVIEW.md](./examples/fila20/REVIEW.md)).
+
 1. **Visually verified**: you rendered frames at enter / mid / exit moments
    for every shot and LOOKED at them (each playbook says how). Two nearby
    enter frames must differ — motion must be real. Iterate at least twice.
@@ -414,6 +433,26 @@ lines and mistimed writing never appeared in previews.
 
    Judge type size and detail at FULL resolution. On contact-sheet tiles, 100 px
    type looked like 50 px and nearly sent a correct layout back for rework.
+1a. **Motion verified: stills can't show it.** Run the scope on every E2E:
+   ```bash
+   ARR=~/Library/Application\ Support/CucoStudio/projects/$P/arrangements/$A
+   uv run --no-project --with numpy --with pillow python ${CLAUDE_SKILL_DIR}/scope.py video "$ARR/video.mp4" --screenplay "$ARR/screenplay.json" --out ~/styles/{brand}/scope/$A
+   ```
+   Read `timeline.png`. It shows the whole video as one picture: motion energy, plus y-t and
+   x-t slit-scans where moving edges draw their own position graphs, all against sections,
+   phrases and words. Also read `moves.txt`: every tracked edge with its frames, travel,
+   peak px/frame and curve shape.
+   - Before rendering, `scope.py curves --comp C --layers RX --prop P` draws AE's speed graph.
+   - `scope.py strip VIDEO --t T` shows the spacing across a cut.
+
+   Check:
+   - **Energy between cuts.** It must not be flat between spikes; long still stretches are
+     listed at the end of `moves.txt`.
+   - **Curve shape.** Each move's shape fits its object; a KINK is a one-frame speed jump.
+   - **Speed and blur.** Fast edges have motion blur, and cuts land at speed or on a match.
+   - **Voice.** Events sit on phrase starts.
+
+   Re-measure every trinity extreme with `curves`.
 1b. **Brand fidelity (existing brands)**:
    - Sample the rendered pixels: each brand hex must appear as a field, not as
      a lit or tinted approximation.
@@ -488,7 +527,7 @@ Don't copy their look. The builds after the table are the current references.
 | [hcd-smile](./examples/hcd-smile/) | brand fidelity; the typeset layer (performance); mark-shaped windows; speed-bent sheets | serif lines rising out of baseline windows; text block bottom-left under a photo window; lockup top-left; giant tone-on-tone mark; landing phrase in the accent |
 | [salf-29n](./examples/salf-29n/) | Extract light/ink reveal; bot-wall extraction; manifest-driven casting test | HCD Smile again (same engine, layouts, skeleton), plus baked content: a section counter, a date, the candidate's portrait |
 | [salf-cinta](./examples/salf-cinta/) | register from posters and reels; one device (tape) for type and media; a line layer per line, sized strips; the reflow read once (performance) | heavy italic caps on torn strips pulled in sideways and ripped off; tilted taped-up prints; hard cuts with everything in place; 6 shots |
-| [fila20](./examples/fila20/) | the brand's name as the world (row 20 → the cinema screen); traced vector logo; persistent logo; empty sections → brand shot; credits-roll column; 24 fps | a lit white screen re-fitted to each phrase; end-credits roll; the logo ring as leader sweep and changeover cue; subtitles under or burned into stills |
+| [fila20](./examples/fila20/) | the brand's name as the world (row 20 → the cinema screen); traced vector logo; persistent logo; empty sections → brand shot; 24 fps. v2 (style 84): the motion system from fundamentals, with one masking motor, a shared-state transition, curves as keyframes on mainControl, a constant-speed whole-pixel credits roll and subtitle timing, measured A/B with `scope.py` | black masking re-framing a lit white screen to each phrase, closing to a scope band at every cut; end-credits roll; the logo ring as leader sweep and changeover cue; subtitles under or burned into stills |
 
 The first world-first build is [letterpile](./examples/letterpile/): one style frame →
 BRAND (brief + world) → 7 shots, smoke-rendered through CucoStudio (style 78). Learn

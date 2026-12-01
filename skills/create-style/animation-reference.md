@@ -9,30 +9,72 @@ pack.
 
 ---
 
-## Timing and easing
+## Timing and easing (the fundamentals)
 
-The biggest difference between professional and amateur motion is **aggressive,
-intentional easing**. Default Easy Ease (33% influence) looks amateur. Use 70–90%
-influence with asymmetric curves: fast attack, long settle.
+Sourced in Nov 2026 (Adobe, School of Motion, Material, Carbon, NN/g, Disney,
+Netflix/BBC, SMPTE, RED). Read the speed graph, not the value graph: it shows where a
+move is fast. `scope.py curves` draws it from AE, and `scope.py video` measures it from pixels.
 
-At 30 fps:
+**The curve follows the object.** Easy Ease (speed 0, 33% influence) is rarely right.
+- **Designed arrival** (enter, settle): decelerate. 70–90% incoming influence, short
+  outgoing; the speed peaks in the first 15–30% and tails to 0. CSS `(x1,y1,x2,y2)` → AE:
+  outgoing = x1·100, incoming = (1−x2)·100.
+- **Departure** (exit, into a cut): accelerate. Reach full speed on the last frame; never
+  slow down off screen.
+- **Mechanism** (a motor, a credits roll, a clock or leader arm, a camera crawl): linear,
+  with 1–2 frame ramps at most. Easing a machine makes it a UI.
+- **State change** (subtitles, cue dots, numerals): hold keys, no fade.
+- Overshoot only on things with mass, never on opacity or colour. Damping ratio 0.8 ≈ 1.5%
+  overshoot, 0.6 ≈ 9.5%.
 
-| Action | Frames | Duration |
-|---|---|---|
-| Snap / stamp | 4–8 | 130–270 ms |
-| Standard arrival | 10–15 | 330–500 ms |
-| Material process (soak, develop, print run) | 20–45 | 0.7–1.5 s |
-| Ambient (light drift, rib drift, boil) | continuous | — |
+**Duration grows with distance.** For video, use about 1.5–2× UI timings:
 
-- The director retimes `enter`/`exit` to the section tails (25% of the section
-  each). Phrase-level timing comes from the "0".."100" markers (see ae.md).
-- Exits run faster than entrances, and only over the last ~40% of the exit slider.
+| Move | Frames @24 |
+|---|---|
+| small (a stamp, a re-fit) | 6–8 |
+| medium | 10–14 |
+| full frame | 16–24 |
 
+Exits run about 75% of the matching enter. A constant-speed mechanism gets its duration
+from distance ÷ speed, clamped (FILA20: 6–30 f). Stagger followers by 2–4 f, with the
+lead element moving first and furthest. Anticipation is a 5–10% counter-move over 3–6 f.
+
+**Staging: one thing at a time.** The frame opens, then type cues, then the accent, then
+the camera. Overlapping actions trail by a few frames; they don't start together.
+
+**Transitions.** Cut at the fastest point of a move, or on a match: the same shape in the
+same place on both sides. Out of A, accelerate to peak px/frame on the last frame; B starts
+at that speed and decelerates. Never cut on a keyframe with speed 0 unless the two sides
+match exactly. Wipes and masks take 8–16 f. The caster picks the order, so the match is
+a shared state every shot can leave from and arrive at.
+
+**Motion blur.** Use a 180° shutter with phase −90 (`comp.shutterAngle`, `shutterPhase`).
+- Blur any edge moving faster than about 3 px/f; high-contrast edges strobe the most.
+- Keep a high-contrast element under about one frame width per 7 s, or blur it (RED's
+  panning limit).
+- Credits are the exception. Never blur them; move them a whole number of px per frame
+  instead (4–8 px/f at 1920).
+
+**Subtitles** (Netflix/BBC):
+- Cue in within 1–2 f of the voice.
+- Leave a 2 f gap between consecutive subtitles; any gap is either 2 f or ≥ 12 f.
+- End 2 f before a cut.
+- Duration 20 f to 7 s.
+- 9:16 layout: up to 3 lines, about 25 characters, line height 75–86 px.
+- Never break between an article and its noun; break before a conjunction.
+
+**Keyframes in ExtendScript.** Curves the designer should own live as keyframed sliders
+(0→100 over 1 s) on mainControl. Read them as `effect("curve X")("Slider").valueAtTime(p)`.
+The director only `setValue`s FORM/FLOW/PRESSURE, so the keys survive.
 ```javascript
-new KeyframeEase(0, 80)    // ease-out feel: incoming speed 0, influence 80%
-new KeyframeEase(0, 90)    // aggressive settle
-// setTemporalEaseAtKey dims: Position 1, Scale 3, 1D 1 (see ae.md)
+p.setInterpolationTypeAtKey(k, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);  // first, or the ease is ignored
+p.setTemporalEaseAtKey(1, [new KeyframeEase(0, 33.33)], [new KeyframeEase(0, outInfluence)]);
+p.setTemporalEaseAtKey(2, [new KeyframeEase(0, inInfluence)], [new KeyframeEase(0, 33.33)]);
+// one KeyframeEase per dimension: Position 1 (spatial), Scale 3, 1D 1 (see ae.md)
 ```
+
+The director retimes `enter`/`exit` to the section tails. Read the key times and run motion
+in seconds (ae.md). Phrase timing comes from the "0".."100" markers.
 
 ## Expressions
 

@@ -413,10 +413,24 @@ grows. Rigid moves (slide, scale, fade) place things between those events and ar
 never the style. Build the process with [ae-techniques.md](./ae-techniques.md).
 
 Author it as **keyframes retimed through the controller** plus **expressions that
-consume the trinity**. Mechanics reference:
-[animation-reference.md](./animation-reference.md) covers easing (70–85% influence,
-never the default 33%), overshoot/bounce expressions, text animator and shape
-match names, and timing at video scale.
+consume the trinity**. [animation-reference.md](./animation-reference.md) covers the
+fundamentals:
+- curves chosen by the object, durations by distance
+- staging, transitions that cut at speed or on a match
+- motion blur, subtitle timing
+- overshoot expressions, text animator and shape match names
+
+Two patterns from [fila20](./examples/fila20/) (v2) worth reusing:
+- **Curves as keyframes.** Ad-hoc easing maths inside expressions hides the motion from
+  the designer.
+  - Put each curve family on mainControl as a keyframed slider (0→100 over 1 s).
+  - Every expression maps its progress through it: `valueAtTime(p)`.
+  - The designer reshapes all moves of that family in the Graph Editor.
+- **One rig for the frame's edges.** Four curtain layers are moved by Position, so motion
+  blur works; expression-driven path vertices don't blur reliably.
+  - Each shot declares its rest rectangle `REST(t)`.
+  - One JSON layer (`aperture`) adds the shared enter and exit. It also publishes TE (motion
+    done) and XS (exit starts), so the rest of the shot stages against them.
 
 **Illustrated / vector shape work** (mascots, animated ornaments, logo
 marks, characters built from paths + ellipses + repeaters): use the sibling

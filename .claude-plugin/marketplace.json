@@ -7,8 +7,8 @@
   "plugins": [
     {
       "name": "cuco-studio",
-      "description": "Videos with the cuco CLI, style creation, After Effects craft and inspection, shot edits, visual sourcing, music beds",
-      "version": "0.3.0",
+      "description": "Videos, style creation, After Effects craft and inspection, shot edits, visual sourcing, music beds — through the CucoStudio connector's tools",
+      "version": "0.4.0",
       "source": "./"
     }
   ]

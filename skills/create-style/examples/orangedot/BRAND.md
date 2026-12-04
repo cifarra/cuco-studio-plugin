@@ -2,7 +2,7 @@
 
 ## Brief (context)
 
-**Source.** One style frame (`assets/images/styleframe.png`, 1362×1694): "Nuclear Garden ·
+**Source.** One style frame (1362×1694): "Nuclear Garden ·
 Creative Division", a sheet of type explorations by a third-party designer. Three sticker
 lockups on a red-orange poster. There's no brand and no copy to keep, and the credits and
 names on the sheet are not ours. The frame is the whole brief: what it's made of and how it's
@@ -125,7 +125,7 @@ the shape of a giant flower.
   default text is a complete JSON, so no consumer is disabled at build time.
 - **Section envelope.** textBlock reads its own pre-expression keys
   (`thisProperty.valueAtTime`) at every phrase start in the section. Each phrase fills the
-  zone at its own size, set from exact advance widths (fontTools).
+  zone at its own size, set from exact advance widths (measured per glyph).
 - **What holds still.** Flowers, strips and panels anchor to the envelope of all the phrases,
   so they hold still across the section.
 - **What follows the phrase.** The vinyl body grows line by line as words print. The braille

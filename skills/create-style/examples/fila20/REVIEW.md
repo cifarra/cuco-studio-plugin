@@ -23,8 +23,8 @@ create transitions … to time out the graphic curve … how keyframes really wo
 needs to be more thought out … improve the way you're consuming the work … this feedback
 loop within the system"
 
-**Measured (v1, arrangement 950).** Measured with `scope.py video`. Stills had hidden all of
-it.
+**Measured (v1, arrangement 950).** Measured with a motion scope (frame-to-frame energy plus y-t / x-t slit-scans of the whole
+video). Stills had hidden all of it.
 - Motion energy is flat between cut spikes: hold, cut, hold. Three still stretches longer
   than 1.5 s, at 18.2 s, 23.7 s and 29.3 s.
 - Cuts are hard, with no shared state. Every shot starts in its own masking state.
@@ -39,7 +39,7 @@ run at constant speed with short ramps and a limit-switch stop. Credits move a w
 of px per frame and are never blurred. Subtitles get a 2 f gap and end 2 f before a cut.
 Cue dots last 4 f. The leader arm turns 15°/f.
 
-**Change (v2, style 84, `~/style-dev/fila20-v2`).**
+**Change (v2, style 84).**
 - **One masking rig.** Four curtains moved by Position, with a 180° shutter, over a projected
   field. Each shot declares only `REST(t)`.
 - **One transition.** The masking closes at motor speed into a 1080×452 scope band; the cut
@@ -59,7 +59,7 @@ Cue dots last 4 f. The leader arm turns 15°/f.
 - Every cut is flanked by masking moves:
   - full frame: 18–21 f cruising at about 40 px/f
   - re-fits and small openings: 5–9 f
-- The 07 exit measured per frame (`scope.py edge`): 12, 30, 32 … 40, 40, 40 … 30, 21, 13, 4
+- The 07 exit measured per frame (edge tracking): 12, 30, 32 … 40, 40, 40 … 30, 21, 13, 4
   px/f, a motor profile with 4 f ramps.
 - The credits roll's y-t lines are straight.
 - Trinity (AE curves on the 07 curtain):
@@ -72,10 +72,10 @@ Cue dots last 4 f. The leader arm turns 15°/f.
 
 - Still flagged as still: the 03 timer, the 04 hold and the 07 dolly, which move below the
   energy floor (slow by design).
-- Side by side: `ab-v1-v2.mp4`. Timelines: `scope/timeline-v1-v2.png`.
+- Side by side: the two versions' frames at the same times, plus their scope timelines.
 
 **Checks added.**
-- `scope.py` (video / strip / edge / curves).
+- The motion scope (video energy, strip across a cut, edge tracking, AE speed curves).
 - Step 4 item 1a in the skill.
 - animation-reference.md "Timing and easing (the fundamentals)".
 - SKILL.md 2b: "the curve follows the object", and "transitions are one system", now with

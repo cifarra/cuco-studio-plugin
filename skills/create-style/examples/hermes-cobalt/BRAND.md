@@ -1,7 +1,7 @@
 # Hermes Cobalt — brand extraction v2
 
 Source: https://hermes-agent.nousresearch.com/ · Extraction: rendered-page
-(`extract_v2.py` — Playwright screenshots + computed styles + @font-face +
+(headless-browser screenshots + computed styles + @font-face +
 area-weighted median-cut pixel palette). Second take on the same brand as
 Hermes Ink (style 27), built to fix v1's two extraction errors:
 
@@ -45,5 +45,5 @@ plates (white polaroid on blue). Motion verb: **radiate**.
 
 ## Result
 
-Style 28 · .aep at `~/style-dev/hermes-cobalt/` · test render: project 109,
+Style 28 · test render: project 109,
 arrangement 365. Hermes Ink (style 27) kept untouched for A/B evaluation.

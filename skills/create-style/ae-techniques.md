@@ -7,12 +7,15 @@ gradient ramps and masks uses it as a CSS renderer (see "Slop signatures" in
 invented in SKILL.md Step 2.
 
 Every technique below is built by the runnable lab
-[ae-techniques-lab.jsx](./ae-techniques-lab.jsx), tested in AE 25.6. Run it, render
-it, look at it:
-```bash
-aectx run $CREATE_STYLE/ae-techniques-lab.jsx --args '{"img":"/abs/photo.jpg","vid":"/abs/clip.mp4"}'
-aectx frames --comp lab-print --t 0.7,1.2,2.0,3.2,4.5 --sheet     # then Read the sheet
+[ae-techniques-lab.jsx](./ae-techniques-lab.jsx), tested in AE 25.6. Copy it into your
+workspace, run it, and look at it:
+```json
+workspace_file {"name": "lab", "action": "write", "path": "ae-techniques-lab.jsx", "content": "<the lab's text>"}
+ae_run_jsx     {"workspace": "lab", "file": "ae-techniques-lab.jsx", "args": {"img": "/abs/photo.jpg", "vid": "/abs/clip.mp4"}}
+ae_inspect     {"view": "frames", "options": {"comp": "lab-print", "times": [0.7, 1.2, 2.0, 3.2, 4.5]}}
 ```
+(`img`/`vid`: any photo and any clip with luminance movement on the Mac — e.g. the
+`absolute_path` of something you brought in with `media_import`.)
 The lab reuses an existing `mainComp`. Run it inside your style project to see every
 technique in YOUR palette and trinity. `only` rebuilds a subset
 (`"only":"soak,print"`), and the LAB folder is rebuilt from scratch on every run.
@@ -301,7 +304,7 @@ so bench its render cost and run a real CucoStudio render before relying on it.
 **Worlds:** sun through a window or blinds, a room's light, a projector, stained
 glass, light passing through anything.
 
-Proven in the HCD "Afternoon" build ([examples/hcd-afternoon/](./examples/hcd-afternoon/)),
+Proven in the HCD "Afternoon" build ([examples/hcd-afternoon/](./examples/hcd-afternoon/), brief only),
 Classic 3D, ~100 ms/frame:
 - **Shadow-only objects:** Material Options › Casts Shadows = **2 ("Only")**. The
   layer is invisible but casts. A window is a huge shape with a rectangular hole
@@ -451,9 +454,8 @@ pp(gw, "0004").setValue(3);
 pp(gw, "0003").setValue(vL.index);   // LAST
 ```
 
-This is the bridge to generated material: a Comfy/LTX ink bloom, a Blender
-smoke render or a lupa texture becomes the map, matte or light of the world. See
-"Generated plates" below.
+This is the bridge to material plates: a generated ink bloom, a smoke render or a scanned
+texture becomes the map, matte or light of the world. See "Material plates" below.
 
 ## 10. Flatten media into the palette: a cut-out print of the photo
 
@@ -474,7 +476,7 @@ layer's effects):
 The order matters: Posterize AFTER the toner pushes each RGB channel to extremes
 and the colours leave the palette. Map a different tone set per shot so the media
 shots don't all look alike. Tested in the Letterpile build
-([examples/letterpile/](./examples/letterpile/), `treatMedia()`).
+([examples/letterpile/](./examples/letterpile/), `treatMedia()` (builder not bundled; the recipe here is complete)).
 
 ## 11. Per-letter stacking: animators driven by the phrase markers
 
@@ -493,7 +495,7 @@ Two animators with opposite rotations, each picking half the letters by a
 deterministic hash, keep the letters from tumbling in lockstep. The phrase window
 comes from the text comp's markers (same parser as ae.md). Return 0 on
 `__cuco_fit_scratch` so the director measures the rest state (ae.md). See
-`selDrop()` / `selScatter()` in [examples/letterpile/](./examples/letterpile/).
+`selDrop()` / `selScatter()` in the Letterpile build (builder not bundled; the recipe here is complete).
 
 ## 12. A brand's own system: sheets, mark-shaped windows, written asides
 
@@ -537,7 +539,7 @@ the shots run at 0.06–0.14 s/frame.
 ## 13. Light and ink: a photo arrives by its own luminance
 
 **Worlds:** low-key photography that falls into a dark field, or a print on paper.
-Built in [examples/salf-29n/](./examples/salf-29n/) (`lumaFx`).
+Built in [examples/salf-29n/](./examples/salf-29n/) (`lumaFx` (builder not bundled; the recipe here is complete)).
 
 - **Light (dark field).** Extract (`ADBE Extract`, Channel 1 = luminance, Black
   Softness ~80). Sweep the Black Point 255 → rest (~20): the highlights arrive
@@ -583,12 +585,12 @@ The third copy is the print. Offset it a few pixels for misregistration.
 - FORM: R and C, from a tight offset that follows every glyph to a gooey blob
 - PRESSURE: misregistration of the print copy, and more satellites
 
-See [examples/orangedot/](./examples/orangedot/) (`dieCut()`, `slotCopies()`).
+Built in [examples/orangedot/](./examples/orangedot/) (`dieCut()`, `slotCopies()` (builder not bundled; the recipe here is complete)).
 
 ## Further native vocabulary (not in the lab: verify before relying on it)
 
-Confirm params with an `app.effects` / property walk (see ae-context `aectx q`), and
-render frames before building on any of these.
+Confirm params with an `app.effects` / property walk (a short `ae_run_jsx` snippet, see
+animation-reference.md), and render frames before building on any of these.
 
 | Family | Effects (match names) | Worlds |
 |---|---|---|
@@ -604,9 +606,11 @@ render frames before building on any of these.
 | Colour as process | `APC Colorama` (luminance → cycling palette), `CC Toner`, `ADBE Tritone` | thermal, heat maps, toning baths |
 | Real 3D | Advanced 3D renderer (`comp.renderer`): extrusion, environment light, glTF/OBJ import | objects, products, architecture |
 
-## Generated plates: Comfy · Blender · lupa · the user's footage
+## Material plates: generated, sourced, baked, or the user's footage
 
-ExtendScript draws geometry, while generated plates bring matter. Generate
+ExtendScript draws geometry, while plates bring matter. If your host has an image/video
+generation or 3D tool, generate with it; otherwise source real scans and textures (web search,
+mind the licence), use the user's own footage, or bake procedural matter in AE. Make
 **material**, not illustrations:
 - macro ink blooms in water (black on white, top light)
 - paper and fabric textures (flat, even light, tileable)
@@ -621,14 +625,16 @@ Guidance:
 - **Design for compositing:** black-on-white ink plates go MULTIPLY; white-on-black
   light plates go SCREEN or ADD; plates with alpha need `mainSource.alphaMode =
   PREMULTIPLIED` (see ae.md).
-- **Loops:** generate 4–10 s and make them loop (`loopOut("pingpong")` on time remap,
-  or LTX loops). Image-to-video from a Krea2 still is the fastest route to a living
-  texture (comfy skill).
+- **Loops:** make them 4–10 s and loop them (`loopOut("pingpong")` on time remap, or
+  generate seamless loops). Image-to-video from a texture still is the fastest route to a
+  living texture, when you have such a generator.
 - **Roles a plate can play:** map (Gradient Wipe, Displacement, Time Displacement),
   matte (LUMA track matte), texture (multiply/overlay), light (screen/add), or surface
   (the backdrop of a 3D stage).
-- **Ship in `{style}/footage/`.** Absolute paths survive arrangement copies. Keep files
-  modest (H.264 or ProRes 422 LT at the canvas size); the folder ships with the style.
+- **Ship in `{style}/footage/`.** Absolute paths survive the copies CucoStudio makes per
+  render. Bring files in with `media_import` (it returns `absolute_path`) and copy them into
+  `footage/` from your builder (`new File(src).copy(dst)`). Keep files modest (H.264 or ProRes
+  422 LT at the canvas size); the folder ships with the style.
 - **Bake heavy procedural matter.** When a procedural layer is expensive and doesn't
   depend on the story, render it once to a looping clip in `footage/` and drive the
   clip instead.
@@ -650,8 +656,9 @@ Measured with the render queue (`examples/sidecarsun-rise/bench.jsx`) at 8 bpc,
 | long exposure (~130 sub-frame echoes) | 23 |
 | plate reveal (1080p clip) | 42 |
 
-The budget is set by CucoStudio's ~21 min `CREATE_AEP` timeout: a 31 s video failed at
-1.5–2.4 s/frame (ae.md). Keep a whole shot under ~0.3 s/frame and benchmark the
+The budget is the user's patience: CucoStudio no longer times a build out, but a 31 s video at
+1.5–2.4 s/frame took over 20 minutes (ae.md), and every story rendered in the style pays that
+cost. Keep a whole shot under ~0.3 s/frame and benchmark the
 finished shot comps, not single techniques. At 16 bpc the same comps were 1.0–1.7×
 slower; keep 8 bpc unless the world needs smooth gradients. Particles, Caustics, Card
 Dance, Camera Lens Blur and stacks of displacements are the usual offenders: bake

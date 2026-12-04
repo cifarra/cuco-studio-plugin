@@ -1,8 +1,9 @@
 # After Effects Style Playbook
 
-Build the style by driving a RUNNING After Effects via ExtendScript. You
-generate a `.jsx` that constructs the whole project, execute it, inspect the
-result structurally, then verify it VISUALLY with rendered frames.
+Build the style by driving the user's RUNNING After Effects via ExtendScript, through
+CucoStudio's tools. You write a `.jsx` builder into your workspace that constructs the whole
+project, run it with `ae_run_jsx`, inspect the result structurally with `ae_inspect`, then verify
+it VISUALLY with rendered frames.
 
 **AE is a compositor, not a layout engine.** It has light and shadow in 3D space,
 time effects, procedural matter (fractal noise, displacement, caustics), mattes, and
@@ -13,24 +14,20 @@ Ramp and masks would render the same in CSS; that's the failure this playbook ex
 to avoid. Most of this file is the contract and the hard-won ExtendScript gotchas. They
 keep the build working; they are not the design.
 
-**Inspect and verify with the `ae-context` skill (`aectx`)** — not with
-hand-written probes. `aectx status` tells you which AE is RUNNING (several
-versions may be installed; `ls /Applications` picks the wrong one), what's open
-and whether CucoStudio is mid-render; `aectx q '<snippet>'` runs one-off ES3
-with lookup helpers and lint. Build scripts still go through your own runner
-(`osascript … DoScriptFile`), targeting the app name `aectx status` reports.
+**Inspect and verify with the `ae-context` skill's tools** — not with
+hand-written probes. `app_status` tells you whether AE is running and connected, what's open
+and whether CucoStudio is mid-render (`AE_BUSY`); `ae_inspect` gives the structural views
+(`extract`, `overview`, `tree`, `exprs`, `wiring`, `validate`, `frames`); one-off questions are
+short `ae_run_jsx` snippets.
 
-**AE health during long batches**: `aectx status` (never trust osascript exit
-codes; `timeout` doesn't exist on stock macOS). Old
-Windows/legacy .aep files convert on open and can hang AE for minutes —
-wait before assuming death. NEVER force-kill AE while the Mac session is
-locked: a fresh launch stalls at Adobe licensing (locked keychain) until the
-user unlocks, killing the whole pipeline. A pre-lock AE instance keeps
-working — protect it. On multi-template batches AE WILL eventually crash
-out-of-memory from cache buildup — call `app.purge(PurgeTarget.ALL_CACHES)`
-at the top of every heavy script and close projects between templates; after
-a crash, reopen the style .aep before patching (a cuco render leaves the
-ARRANGEMENT copy open, not your style project).
+**AE health during long batches**: `app_status`, and the tool errors (a long script turns into
+a job — `job_wait` it rather than re-running). Old Windows/legacy .aep files convert on open and
+can hang AE for minutes — wait before assuming death. If AE has to be restarted, ask the user;
+never while their Mac is locked (a fresh launch stalls at Adobe licensing until they unlock). On
+multi-template batches AE WILL eventually crash out-of-memory from cache buildup — call
+`app.purge(PurgeTarget.ALL_CACHES)` at the top of every heavy script and close projects between
+templates; after a crash, reopen the style .aep before patching (a CucoStudio render leaves the
+RENDER project open, not your style project).
 
 ## The template contract (names are law — from `AfterEffectsExtension/jsx/constants.jsx`)
 
@@ -64,7 +61,7 @@ rejects otherwise):**
   `("2")`, `("3")` in both readStyleMetadata (style_builder.jsx) and the
   director's projectSetup. Keep the conventional order (FORM, FLOW,
   PRESSURE sliders, then colors "1","2","3"), but order is not what breaks
-  imports; a missing or misnamed effect is. Check with `aectx overview`,
+  imports; a missing or misnamed effect is. Check with `ae_inspect {"view": "overview"}`,
   which prints the palette hex.
 
 **Text: use POINT text with short samples.** Box text via scripting is
@@ -93,16 +90,19 @@ How the director consumes it at render time (design for this):
 The template is a complete aesthetic universe — the style must live in ITS
 world, not in your house vocabulary. Order of operations:
 
-1. **Package first**: read Font Links / install missing fonts (dafont/azfonts
-   mirrors when fontesk is Cloudflare-walled; verify the OTF's PostScript
-   name matches what the AEP references). Extract tutorial.mp4 frames for a
-   first look; probe any (Footage) folder (`ffprobe` — check alpha pix_fmt).
-2. **Deep-analyze the AEP** (open in AE, incremental-append analyzer):
-   inventory, comp hierarchy, fonts/colors, and CRUCIALLY the mechanics —
-   full expressions, effect stacks with values, track-matte patterns. The
-   signature techniques usually live in 2–3 comps; dump those verbatim.
+1. **Package first**: read the package's Font Links; missing fonts must be installed by the
+   user (give them the links; dafont/azfonts mirrors when fontesk is Cloudflare-walled; the OTF's
+   PostScript name must match what the AEP references). Look at the tutorial video with
+   `media_frames {"target": "<abs path>/tutorial.mp4", "count": 12, "sheet": true}`; probe the
+   (Footage) folder with `media_probe {"target": "<abs path>/Footage"}` (check alpha).
+2. **Deep-analyze the AEP** (the user opens it in AE, or you open it with `ae_run_jsx` after
+   checking `app.project.dirty`): `ae_inspect {"view": "template"}` returns the inventory, comp
+   hierarchy, fonts/colors, and CRUCIALLY the mechanics — full expressions, effect stacks with
+   values, keyframes with easing, track-matte patterns. The signature techniques usually live in
+   2–3 comps; read those in full (`ae_inspect` `exprs` with `show`).
 3. **Render ground-truth frames from the template's own final comp**
-   (10–20 saveFrameToPng across its timeline) and STUDY them. This is the
+   (10–20 times across its timeline with `ae_inspect {"view": "frames", "options": {"comp": …, "times": […]}}`)
+   and STUDY them. This is the
    reference every later decision is judged against — background values,
    glass/texture prominence, text scale, what transitions actually look
    like. Skipping this step is how you ship a pale imitation.
@@ -112,8 +112,8 @@ world, not in your house vocabulary. Order of operations:
    for idle. Retime ITS mechanics through the controller — never import
    enter/exit vocabulary from earlier styles.
 5. **Footage-based templates ship footage**: copy the needed passes into
-   `{style}/footage/` and import from there (absolute paths survive
-   arrangement copies). Match the template's native resolution/fps when
+   `{style}/footage/` from your builder (`new File(src).copy(dst)`) and import from there
+   (absolute paths survive render copies). Match the template's native resolution/fps when
    fidelity matters; downscaling 16:9 passes into a vertical canvas
    discards their composition.
 6. **Designer loops until convergence**: render your shots' frames, put them
@@ -124,26 +124,33 @@ world, not in your house vocabulary. Order of operations:
 
 ## ExtendScript execution loop
 
-Script skeleton (top/bottom of every generated .jsx):
+Write the builder into your workspace and run it from there:
+```json
+workspace_file {"name": "doyouplay", "action": "write", "path": "build.jsx", "content": "…"}
+ae_run_jsx     {"workspace": "doyouplay", "file": "build.jsx", "args": {"style_dir": "<styles_home>/Doyouplay"}}
+```
+Script skeleton (the returned log string comes back as the tool's `result`):
 ```javascript
-$.level = 0;
-app.beginSuppressDialogs();
-var LOG_PATH = Folder("~").fsName + "/styles/{name}/ae-log.txt";
-function writeLog(success, lines) { var f = new File(LOG_PATH); f.open("w");
-  f.write((success ? "SUCCESS" : "ERROR") + "\n" + lines.join("\n")); f.close(); }
-try {
-  while (app.project.numItems > 0) { app.project.item(1).remove(); }  // clean re-run
-  // ... build everything ...
-  writeLog(true, log);
-} catch (e) { writeLog(false, [e.line + ": " + e.toString()]); }
-app.endSuppressDialogs(false);
+(function () {
+  var A = (typeof CUCO !== "undefined" && CUCO.args) ? CUCO.args : {};
+  var HERE = File($.fileName).parent.fsName;      // the workspace: #include / $.evalFile your libs from here
+  var log = [];
+  $.level = 0;
+  app.beginSuppressDialogs();
+  try {
+    while (app.project.numItems > 0) { app.project.item(1).remove(); }  // clean re-run
+    // ... build everything, log.push(...) as you go ...
+    if (A.style_dir) { new Folder(A.style_dir).create(); app.project.save(new File(A.style_dir + "/Name.aep")); }
+    log.unshift("SUCCESS");
+  } catch (e) { log.unshift("ERROR line " + e.line + ": " + e.toString()); }
+  finally { app.endSuppressDialogs(false); }
+  return log.join("\n");
+})();
 ```
-
-Run and check:
-```bash
-osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFile(\"/abs/path/create-{name}-style.jsx\");"'
-# then Read ae-log.txt
-```
+Split big builders into a library file (`name-lib.jsx`, loaded with `$.evalFile(HERE + "/name-lib.jsx")`)
+and thin entry files (`build-sim.jsx` for previews, `build-final.jsx` that saves), as the examples
+do. Check unfamiliar code first with `ae_inspect {"view": "lint", "options": {"script": …}}`.
+Long builds come back as a job: `job_wait` it.
 
 **ExtendScript gotchas (hard-won):**
 - ES3 ONLY — no let/const/arrows/template literals.
@@ -151,8 +158,8 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   them: a missing referent disables the expression PERMANENTLY (keyframes
   still play, so frames look fine while retiming/trinity are dead). Detect
   via `prop.expressionError`; repair by re-assigning `p.expression`.
-- Large single-call `File.write()` from DoScript can silently write 0 bytes
-  (AE 2025). Log incrementally: open("a")/write/close per line.
+- Large single-call `File.write()` can silently write 0 bytes (AE 2025). Write files in
+  slices; return logs as the script's value instead of writing them.
 - `layers.addText()` inherits the app's Character-panel state (incl. a stale
   ALL CAPS toggle) — always set `fontCapsOption` explicitly.
 - `layer.setTrackMatte()` silently sets the matte source `enabled = false` —
@@ -180,10 +187,10 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   position (e.g. `[srcW/2, srcH/2]` to overlay a same-size precomp), or use
   `child.setParentWithJump(parent)`, which skips the compensation.
 - `saveFrameToPng` returns before the PNG is fully written — wait/poll for
-  stable file sizes before building contact sheets.
-- The invisible CucoStudio CEP worker only connects if the backend was
-  running when AE launched. `AE_NOT_CONNECTED` on import → save, quit AE,
-  relaunch it (backend already up), retry.
+  stable file sizes before reading the files (`ae_inspect` frames does this for you).
+- CucoStudio's panel in AE only connects if CucoStudio was running when AE
+  launched. `AE_NOT_CONNECTED` → save, ask the user to quit and relaunch AE (with
+  CucoStudio open), retry.
 - Multi-copy stacks survive the director: every layer named `{shot}-text` or
   `{shot}-frame` gets `replaceSource`d, so you can add the precomp N times
   (e.g. one mask band each — the Steel "shear"). A mask-path expression can
@@ -214,16 +221,19 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   and gives monumental size on vertical canvases.
 - **Empty sections** (no text, no media) cast only to an "empty-compatible" shot.
   That's a shot with an empty `{shot}-text` sample and no `{shot}-frame` (manifest
-  `chars` and `frame` both null; `aectx validate` lists it as "no-text-no-frame"). Use it
+  `chars` and `frame` both null; `ae_inspect` `validate` lists it as "no-text-no-frame"). Use it
   for a full brand shot. Text sections score it 0, so only casting pressure 100 sends text
   there: show any text it gets (FILA20's 07).
 - **A logo on every frame, or an adjustment layer over everything (grain), can't live in
   mainComp**: template layers there sit under the shots. Put it at the top of every shot.
   A logo at the same spot with no entrance reads as one logo across cuts. On bright stills a tight drop shadow (opacity ~70%, softness ~16) keeps a
   white logo legible.
-- **Trace a raster logo into shape layers** with `potracer` (pure-Python potrace), building
-  `Shape` vertices and tangents with an even-odd fill. Redraw circles as exact ellipse
-  strokes so they can trim-draw (`examples/fila20/logo/trace_logo.py`).
+- **Trace a logo into shape layers.** From an SVG mark (the brand site's inline `<svg>`, see
+  extraction-notes.md), convert each subpath's path data into `Shape` vertices + in/out tangents
+  (cubic control points minus the vertex) with an even-odd fill. A raster-only logo needs tracing
+  first (potrace) — only if your host can run it; otherwise ask the user for a vector file. Redraw
+  circles as exact ellipse strokes so they can trim-draw. The FILA20 builder reads such a trace as
+  `{w, h, ring: {cx, cy, r, stroke}, parts: [{name, paths: [{v, in?, out?}]}]}` (see `fila-lib.jsx`).
 - 24 fps styles work: the director takes mainComp's frame rate.
 - The caster may put a media-only section on a text+media shot. Test
   `thisComp.layer("{shot}-text").source.layer("textBlock").sourceRectAtTime(
@@ -256,16 +266,16 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   `var ONLY = [...]` from an earlier verify script silently filtered a later
   one. Never rely on `typeof X === "undefined"` for script options; pass them
   explicitly.
-- Heavier expression rigs make `saveFrameToPng` take minutes, not seconds.
-  Poll for the expected file count before building sheets.
+- Heavier expression rigs make frame captures take minutes, not seconds: ask
+  `ae_inspect` frames for a few times per call, and `job_wait` if it turns into a job.
 - **Never sequence the shot comps into `mainComp`** (keep only `mainControl`
   there). The director extends EVERY mainComp layer to the video's full
   length, so each frame of the final render also renders 3–4 hidden shot
   comps underneath the visible section. SidecarSUN: 1.5–2.4 s/frame → 0.04–0.28
-  s/frame after removing them. At the slow rate a 31 s video hit CucoStudio's
-  ~21 min `CREATE_AEP` timeout ("AE extension disconnected"). Benchmark with
-  the render queue (`rq.render()` + `$.hiresTimer`), not `saveFrameToPng`,
-  which costs ~2 s/frame even on a solid.
+  s/frame after removing them. At the slow rate a 31 s video took over 20 minutes to
+  render (and hit a build timeout CucoStudio has since removed). Benchmark with
+  the render queue (`rq.render()` + `$.hiresTimer`, `examples/sidecarsun-rise/bench.jsx`),
+  not `saveFrameToPng`, which costs ~2 s/frame even on a solid.
 - Phrase engines: before the first phrase (`IDX < 1`) don't let the "next
   phrase start" act as `t1`. The out-animation fires early and parks the
   line fully visible before the section's first word.
@@ -295,7 +305,7 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   so it is offset by `-dy`. With mask 2 alone, the neighbouring line slides
   into the band as a ghost. Take band cuts from the baseline
   (`textBlock.toComp([0,0])`, step = leading) at the font's real
-  descender/ascender gap, and measure that gap with fontTools. Newsreader at
+  descender/ascender gap, measured from the font's metrics or a rendered specimen. Newsreader at
   leading 1.04 has descenders at 0.239 em and the next ascender at 0.305 em,
   so cut at 0.27 em. Add a drift to Position only, never to the window offset,
   and the window moves with the line.
@@ -332,8 +342,9 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
 
   Per-letter animators (Expression Selectors) must therefore return the rest state
   on the scratch layer: `if (thisLayer.name == "__cuco_fit_scratch") { 0; } else
-  { … }`. Previews made without the director should emulate the same fit; see
-  `simTexts()` in [examples/letterpile/](./examples/letterpile/).
+  { … }`. Previews made without the director should emulate the same fit (the letterpile
+  build had a `simTexts()` for it; the bundled `build-sim.jsx` entries of hcd-smile and fila20
+  do the same).
 - AE 25.6 Source Text expressions style per character range: `setApplyStroke`,
   `setStrokeColor`, `setStrokeWidth`, `setTracking`, `setFontSize`,
   `setBaselineShift`, `setFillColor` (value, index, count). With the document's
@@ -425,9 +436,11 @@ osascript -e 'tell application "Adobe After Effects 2025" to DoScript "$.evalFil
   2 frames before the next phrase.
 - **Non-ASCII literals in a `.jsx` loaded with `$.evalFile` are mis-decoded** (™ became "â„¢").
   Write `\u2122` escapes, and set text inside the expression (`style.setText("\u2122")`).
-- **Exact advance widths beat estimates.** Dump them with fontTools into a JS object literal
-  ([examples/orangedot/metrics.py](./examples/orangedot/metrics.py)). The reflow can then set
-  the font size itself and fill a zone exactly; the director's width fit never needs to act.
+- **Exact advance widths beat estimates.** Measure them in AE once and paste them into the
+  builder as a JS object literal: for each character c, a point-text layer at 1000 px reads
+  `width("H" + c + "H") − width("HH")` via `sourceRectAtTime` (the H pair cancels side bearings).
+  The reflow can then set the font size itself and fill a zone exactly; the director's width fit
+  never needs to act.
 
 ## Motion (this is where styles live or die)
 
@@ -458,12 +471,9 @@ Two patterns from [fila20](./examples/fila20/) (v2) worth reusing:
 
 **Illustrated / vector shape work** (mascots, animated ornaments, logo
 marks, characters built from paths + ellipses + repeaters): use the sibling
-skill [../ae-shape-animation/SKILL.md](../ae-shape-animation/SKILL.md) —
-same ExtendScript-into-running-AE medium, deep shape-layer construction
-craft, plus a hardened runner (`ae-shape-animation/scripts/ae-run.sh`) that
-auto-detects the running AE version and returns results/errors via
-`aeWrite()`. Build the ornament as its own layer/precomp inside the shot,
-then wire it to the controller + trinity like everything else.
+skill `ae-shape-animation` — same ExtendScript-into-running-AE medium, deep
+shape-layer construction craft. Build the ornament as its own layer/precomp
+inside the shot, then wire it to the controller + trinity like everything else.
 
 **Exits reverse the entrance.** Never bolt a generic pan/slide exitMover onto
 a template conversion — the exit must live in the template's world exactly
@@ -528,16 +538,15 @@ must change the image-making process itself. Every recipe in
 
 ## Visual verification (MANDATORY — the inspector can't see beauty)
 
-1. **Structural pass** (ae-context skill): `aectx extract`, then
-   `aectx validate` (CucoStudio contract: mainControl effects by name, `{shot}-text` +
+1. **Structural pass** (ae-context skill): `ae_inspect` `extract`, then
+   `validate` (CucoStudio contract: mainControl effects by name, `{shot}-text` +
    `textBlock`, controller keys, fonts, footage, expression errors),
-   `aectx exprs --errors` (broken/disabled expressions — `aectx
-   repair-expressions --yes` re-assigns them) and `aectx wiring` (does every
+   `exprs` with `{"errors": true}` (broken/disabled expressions —
+   `ae_repair_expressions {"apply": true}` re-assigns them) and `wiring` (does every
    shot actually USE FORM/FLOW/PRESSURE and the palette?). Value questions
-   ("do these bands share edges at t=2?") → `aectx eval`.
-2. **Visual pass**: `aectx frames --comp 01 --t 0.3,0.5,2.0,9.6 --sheet` and
-   READ the sheet (it waits until every PNG is fully written). View the PNGs.
-   Judge the craft:
+   ("do these bands share edges at t=2?") → a short `ae_run_jsx` reading `valueAtTime`.
+2. **Visual pass**: `ae_inspect {"view": "frames", "options": {"comp": "01", "times": [0.3, 0.5, 2.0, 9.6]}}`
+   and LOOK at every frame. Judge the craft:
    - enter frames must show motion mid-flight (two nearby times must DIFFER)
    - settled frames must be composed and confidently typed
    - the palette must be disciplined
@@ -549,23 +558,20 @@ must change the image-making process itself. Every recipe in
    - the media is visibly transformed by the world's process
 
    Iterate script → re-run → re-inspect → re-look, at least twice.
-3. Save the project: `app.project.save(new File(".../{Name}.aep"))` into a
-   dedicated style folder (exactly ONE .aep at its root).
+3. Save the project from the builder: `app.project.save(new File(styleDir + "/{Name}.aep"))`,
+   with `styleDir` = `<styles_home>/<Name>` (exactly ONE .aep at its root).
 
 ## Finish line specifics for AE
 
-- Import requires the app backend running AND the CucoStudio CEP extension
-  connected in AE (Window → Extensions → CucoStudio; `GET_STYLE_DATA` runs at
-  import and is your acceptance test — it extracts fonts/palette/shot_list
-  and flags missing footage or substitute fonts. Fix anything it flags).
-- Then the shared finish line from SKILL.md: smoke render (the AE path also
-  requires the extension for rendering), poster.gif from the render,
-  `voice_sample.wav` convention for narration.
+- `style_add {"folder": styleDir}` needs CucoStudio's panel connected in AE: the panel reads
+  the style at import (fonts, palette, shot_list) and flags missing footage or substitute fonts.
+  That report is your acceptance test — fix anything it flags, then `style_refresh`.
+- Then the shared finish line from SKILL.md: smoke render, poster from the render
+  (`style_refresh` with `poster_from_version_id`), `voice_sample.wav` convention for narration.
 - Material plates (generated, sourced or baked) live in `{style}/footage/` and are
-  imported from there. `aectx validate` and `GET_STYLE_DATA` flag missing footage.
+  imported from there. `ae_inspect` `validate` and the `style_add` report flag missing footage.
   Benchmark the finished shot comps with the render queue (`examples/sidecarsun-rise/bench.jsx`)
   against the budget in [ae-techniques.md](./ae-techniques.md) "Render cost".
-- To learn from an existing style: open it, `aectx extract`, then
-  `aectx overview`, `aectx tree`, `aectx exprs` (expression families with
-  locations; `--show ID` for one in full). analyze-template.jsx is the older
-  full dumper (keyframe ease detail) — prefer aectx.
+- To learn from an existing style: open it, `ae_inspect` `extract`, then
+  `overview`, `tree`, `exprs` (expression families with locations; `{"show": ID}` for one in
+  full). `ae_inspect {"view": "template"}` is the full dumper (keyframe ease detail).

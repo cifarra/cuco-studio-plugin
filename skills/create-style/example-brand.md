@@ -1,6 +1,6 @@
 # BRAND.md: the expected shape
 
-One file in your working folder (`~/styles/{brand}/BRAND.md`), in two parts. The
+One file in your workspace (`BRAND.md`, written with `workspace_file`), in two parts. The
 **brief** records what you learned (Step 1: context). The **world** records what you
 invented (Step 2: design). Keep them separate: the brief is evidence, the world is a
 decision. A brief can come from a URL, from a handful of images, or from a sentence of
@@ -47,8 +47,9 @@ wordmark.
 - pill buttons, app-store badges
 - the scroll fade-ins
 
-**Assets** (`assets/images/`): `opengraph-image.jpg`, `hero-courts.png`,
-`hero-ball-man.png`, `court.png`, `rackets.png`, `sf-city.png`, `nyc-skyline.png`.
+**Assets** (imported into the test story with `media_import`): `opengraph-image.jpg`,
+`hero-courts.png`, `hero-ball-man.png`, `court.png`, `rackets.png`, `sf-city.png`,
+`nyc-skyline.png`.
 
 ## World (design)
 
@@ -88,6 +89,7 @@ Levels), get Brush Strokes, and are multiplied onto the paper. A black contour p
 
 **Canvas.** 1080×1920 at 30 fps.
 
-**Material plates.** A Comfy/Krea2 cold-press paper texture (neutral, tileable),
-three LTX loops of gouache brush strokes on white (MULTIPLY maps for the paint-in),
-and one paint-spatter still.
+**Material plates** (in `footage/`). A cold-press paper texture (neutral, tileable),
+three loops of gouache brush strokes on white (MULTIPLY maps for the paint-in),
+and one paint-spatter still — generated if a generation tool is available, otherwise
+scanned/sourced material or procedural paper built in AE.

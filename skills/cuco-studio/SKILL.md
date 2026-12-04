@@ -1,311 +1,288 @@
 ---
 name: cuco-studio
-description: Render videos with the cuco CLI / CucoStudio. Use ANY time you turn content into a video here, building a storyboard (sections of text + media), creating an arrangement, applying a style, and rendering an mp4 — or driving projects, styles, transcription, story clips. ALSO use whenever the user refers to an existing video/story/script of theirs ("my new cucostudio video", "my video called X", "the latest cuco project") and wants it read, reviewed, proofread, summarized or edited — those live in the app, not on disk — fetch them with the cuco CLI, never search the filesystem. Triggers — "cuco", "CucoStudio", "my video", "review/proofread the script", "check the grammar of my video", "make/render a video", "build a storyboard", "render this arrangement", "turn these images/clips into a video", "explainer / educational video", "animate how X works/is built", "3D animation for a video", "animated diagrams / plates for a concept", "generate the media in the style", "use three.js/p5/canvas for the visuals". Read BEFORE driving the cuco CLI by hand. cuco does one thing — it turns a storyboard (text + media paths) into a rendered video. It does not source media — hand it paths you already have, or generate them (see "Generated animation media" — two engine templates, three.js for 3D models and 2D print plates for concepts and diagrams, render narrated clips themed from the selected style).
+description: Make videos with CucoStudio through its connector tools — turn an article, a link, a script, notes, images or clips into a narrated video in a chosen style, and render it on the user's Mac with After Effects. Use ANY time content should become a video, a storyboard (sections of text + media) should be built or edited, a style should be applied, or a story should be rendered again in another style. ALSO use whenever the user refers to an existing video/story/script of theirs ("my new cucostudio video", "my video called X", "the latest cuco project") and wants it read, reviewed, proofread, summarized or edited — those live in the app, find them with project_find, never search the filesystem. Triggers — "cuco", "CucoStudio", "make a video from this article/post/link", "turn this into a video", "use this style", "my video", "review/proofread the script", "check the grammar of my video", "render it again in another style", "add these images to my video", "explainer / educational video", "animate how X works". Read BEFORE calling video_render or storyboard_edit.
+metadata:
+  requires: [ae]
+  optional_tools: [explainer_render]
 ---
 
-# Cuco Video Engine
+# CucoStudio: stories into videos
 
-## The user mentions a video of theirs? It's a project in the app
+CucoStudio turns a **story** into a **video**. You drive it with tools; the user never needs a
+terminal, and you never touch CucoStudio's folders yourself.
 
-"My new cucostudio video", "my video *How To Make A Style*", "the latest one": these
-are **projects in the CucoStudio app**. Their script is the storyboard (one text per
-section). Do NOT search the filesystem, Spotlight, writing apps or edit folders for it.
-Edit folders only hold raw footage and recordings.
+| Thing | What it is | Tools |
+|---|---|---|
+| **Story** (project) | an ordered list of **sections**. A section = a short text (the narration, voiced by CucoStudio at render time) + optional media (images, video), or its own recorded clip | `project_find`, `project_create`, `storyboard_get`, `storyboard_edit` |
+| **Media** | images / video / audio brought into a story from a URL, a local path or inline bytes | `media_import`, `media_probe`, `media_frames` |
+| **Style** | a motion-design look (an After Effects template): palette, type, layouts, motion | `style_list`, `style_get`, `style_add`, `style_probe` |
+| **Version** | the story rendered in a style: an immutable `.mp4`. A different style or an edited script = a **new** version | `video_render`, `video_get`, `job_wait` |
 
-```bash
-scripts/find_project.py                          # 10 most recently edited projects
-scripts/find_project.py "motion designers"       # name match (all words), newest first
-scripts/find_project.py "motion designers" --script   # + numbered section texts
-scripts/find_project.py --latest --script        # "my new video" with no name given
+Never re-render "the same version": every `video_render` makes a new one, and old versions stay
+for comparison.
+
+## Start of every session
+
+1. `app_status()` — read `license.ok`, `after_effects` (installed / running / connected / busy),
+   `transcription`, `styles_home`.
+2. **After Effects not connected?** Rendering and every `style_*`/`ae_*` tool that needs AE fails
+   with `AE_NOT_CONNECTED`. Tell the user plainly: *"Please open After Effects — CucoStudio's panel
+   loads with it — and tell me when it's up."* Then call `app_status()` again.
+   - AE running but still not connected: the panel only connects if CucoStudio was already
+     running when AE started. Ask the user to quit and reopen After Effects.
+   - Meanwhile keep working: the script, the media and the style choice don't need AE.
+3. **AE busy** (`AE_BUSY`): a render is using After Effects. Wait for it (`job_wait` on that
+   render's `job_id`, or tell the user) and retry. Agent AE operations never queue.
+4. Did the user ask to go **step by step**? Then use checkpoints (below).
+
+## Recipe: "make a video from this article, in style X"
+
+**1. Read the source.** Use your host's own web tools (web fetch / browser) to read the article.
+Pull out: the one-sentence point, the beats in order, the facts and quotes worth saying, and the
+**image URLs** worth showing (hero image, figures, photos) with what each one shows. If you can't
+fetch, ask the user to paste the text. Pasted notes, a script or a transcript work the same way.
+
+**2. Choose the style.**
+```json
+style_list {"query": "X"}
+style_get  {"style_id": 12}
 ```
+`style_get` returns the palette, fonts, aspect ratio, fps, the `shot_list` (per shot: `chars` =
+text capacity, `frame` = media slot size) and **poster frames as images — look at them**. No match?
+`style_list {"include_catalog": true}` lists public styles; install one with
+`style_add {"catalog_id": "…"}` (a job: `job_wait`). If several fit, show the user two or three by
+name and let them pick. Read "Read the style before designing for it" below.
 
-- **Several matches?** Users keep variants (e.g. `…-written` and `…-recorded`). List
-  them and say which one you read, or ask if it matters for the task.
-- **Section numbers are the shared vocabulary.** Refer to `[n]` when reviewing, so the
-  user can find the line in the app.
-- **Check how sections are voiced before proposing text edits.** With `origin: "text"`,
-  the text IS the narration (TTS), so edits change what is said. With `origin: "audio"`
-  (story clip), the text is aligned to a recorded voice; editing it changes the captions
-  but not the voice, so flag fixes that would make captions disagree with the recording.
-- Proofreading or reviewing only needs a read. Apply changes to the app only when asked,
-  and then follow the fetch-fresh sequence below.
+**3. Write the script as sections** (rules in "Writing the storyboard"). One section ≈ one shot ≈
+1–2 spoken sentences, sized to the style's `chars`.
 
-## ⚠️ Editing an existing story? Fetch it fresh FIRST
-
-`cuco storyboard update` **replaces the entire storyboard** — anything not in your
-file is destroyed. The user edits stories in the app between your edits; a stale
-copy silently reverts their work on every upload.
-
-Non-negotiable sequence for every edit of an existing project:
-
-```bash
-# 1. ALWAYS pull the current storyboard immediately before building the edit
-cuco --json storyboard get <PROJECT_ID> > current.json
-
-# 2. Apply ONLY the intended delta to current.json — never rebuild from a
-#    scratch file saved earlier in the session or from your previous upload
-
-# 3. If you uploaded before, diff current.json against your last upload to
-#    surface user edits — anything that differs is THEIRS, keep it
-
-# 4. Upload
-cuco storyboard update <PROJECT_ID> --file edited.json
+**4. Create the story.**
+```json
+project_create {"name": "How octopuses think", "default_style_id": 12,
+                "sections": ["Octopuses have nine brains.", "Two-thirds of their neurons live in the arms.", "…"]}
 ```
+The result lists each section's `id` and the `revision`. Keep the ids.
 
-The app's copy is the only source of truth. Your scratch files are never authoritative.
-
-## ⚠️ Read the style before designing anything for it
-
-A CucoStudio style is the **brand's style guide**, made by the designer. Any media you
-generate, source or grade for a video (renders, diagrams, title art, color choices, fonts in
-annotations, even the narration voice) must be derived from the style you are going to render
-with. Don't invent an aesthetic and hope it fits. Before designing:
-
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/style_brief.py <STYLE_ID> --out style_brief
+**5. Bring in the pictures.** One call per image, attached to its section:
+```json
+media_import {"project_id": 41, "url": "https://example.org/img/octopus-arm.jpg",
+              "attach_to_section_id": "sec_7f2…"}
 ```
+URL imports run as a job: if the result says `"status": "working"`, `job_wait` its `job_id`.
+Local files use `"path"`; small generated images can go inline with `"data_base64"` + `"filename"`.
+Match media to the style's media slot aspect (`frame`), and leave sections that need no picture
+text-only. Never copy files into CucoStudio's folders — `media_import` is the only way in.
 
-Then **look at** `style_brief/poster_sheet.jpg` (Read the image) and, when media placement
-matters, run `scripts/probe_style.sh <STYLE_ID>` and look at that frame too. Take from it:
-
-- **Canvas for your media** = the style's media slot, from `manifest.json` `shot_list` entries that
-  have a `frame` (e.g. Cuco: a 1155×777 card; others: 1080×1080, 600×840, a 1750×500 banner,
-  full-bleed 1440×1080). Sections with media are placed into these shots; generate at that
-  aspect or it gets cropped.
-- **Palette roles**: which palette color is the background, the ink, the accent. The palette is
-  unordered, so decide from the poster. A placeholder palette (e.g. all `#ff0000`) means the
-  colors live only in the poster.
-- **Typefaces**: `fonts` are PostScript names; the files are usually installed locally
-  (`style_brief.py` resolves them). Use the real brand font in any text you draw.
-- **What the style already draws**: captions (word-by-word, where?), frames/borders, HUD bars,
-  logos, texture. Don't duplicate it and don't put your own text where it lands.
-- **Text capacity**: text shots have `chars` (max characters shown at once). Short sections read better.
-- **Generated media (Comfy H3/Krea/LTX) must look like it was shot for this style.** Write one LOOK
-  sentence from the poster (palette as light and color, texture, mood) plus the caption-safe zone
-  ("the bottom quarter of the frame is calm and uncluttered: …") and paste them verbatim into every
-  prompt, so every shot shares the same world. Generators mostly ignore grading words, so finish every clip
-  with `scripts/style_grade.py <STYLE_ID> in.mp4 out.mp4`, which gradient-maps it onto the palette.
-  Check it against the poster by sampling pixels, then tile one frame per shot and confirm the set
-  reads as one world before rendering.
-- **Voice**: `voice_sample.wav` in the template folder or `voice_id` in the style metadata means the
-  brand has a voice. Prefer it for narration; ask the user before cloning a sample, then
-  `scripts/brand_voice.py clone <STYLE_ID>` (and `check` a line for intelligibility).
-
-## Generated animation media (no footage? build it)
-
-For explainers ("teach me how a house is framed", "show how X works"), generate the visuals
-with a graphics engine instead of searching for media: a procedural three.js model, built
-piece-by-piece in sync with the narration, annotated like a textbook plate, one clip per
-section. **Every section boundary is a cut**: design each clip's opening shot to be clearly different
-from the previous clip's closing shot (shot size ≥ 2 steps, angle ≥ 30°, or a different subject),
-otherwise the near-identical frames read as a jarring jump cut. Check with
-`node render.mjs --seams` before rendering. **Read `${CLAUDE_SKILL_DIR}/references/generated-animation.md` first** (`$CUCO_SKILL` there = `${CLAUDE_SKILL_DIR}`); it has the full pipeline, the
-review loop, and what went wrong the first time. Two working engines, both
-themed from the style: `templates/threejs-explainer/` (3D models; copy it, replace `scene.js` +
-`beats.js`) and `templates/plates-2d/` (flat overprint-print plates for concepts, diagrams and data;
-replace `beats.js`). Helper scripts:
-
-| script | does |
-|---|---|
-| `scripts/find_project.py [name\|id] [--latest] [--script]` | find a project by name or recency; `--script` prints its numbered section texts |
-| `scripts/style_grade.py <STYLE_ID> in out [--mix --floor]` | grade generated media into the style palette (gradient map + bloom + grain + caption floor) |
-| `scripts/style_brief.py <STYLE_ID> [--apply DIR]` | style → design brief (palette, fonts→files, media slots, text shots, poster sheet, voice); `--apply` writes the template's `theme.json` + copies brand fonts |
-| `scripts/probe_style.sh <STYLE_ID>` | renders a test pattern through a style → where the media slot and captions are, and what gets cropped |
-| `scripts/narrate_story_clip.py beats.json --project N` | ElevenLabs voice per section → one story clip + `durations.json` (drives clip lengths) |
-| `scripts/attach_clips.py beats.json --project N --clips clips --clip-id UUID` | fetch storyboard fresh, attach 1 clip per section, bind the story clip, upload |
-| `scripts/brand_voice.py clone <STYLE_ID>` / `check file.mp3 "text"` | clone the style's voice sample in ElevenLabs; verify a line via speech-to-text |
-| `scripts/cut_frames.py <PID> <AID>` | frames just before/after every cut in the final video (jump-cut + transition check) |
-| `scripts/check_audio.sh video.mp4` | fails if the render is silent |
-
-## Core Concepts
-
-**Storyboard** = sections with text + media. This is your video content.
-
-**Arrangement** = storyboard + style → rendered output. Each arrangement is a VERSION.
-
-**Style** = visual template (fonts, layout, motion). Different style = different arrangement.
-
-## Workflow
-
-```dot
-digraph cuco {
-    rankdir=LR;
-    "Build storyboard.json" -> "Create project";
-    "Create project" -> "Upload storyboard";
-    "Upload storyboard" -> "Copy media to project";
-    "Copy media to project" -> "Create arrangement";
-    "Create arrangement" -> "Render";
-    "Render" -> "Different style?";
-    "Different style?" -> "Create NEW arrangement" [label="yes"];
-    "Different style?" -> "Done" [label="no"];
-    "Create NEW arrangement" -> "Render";
-}
+**6. Checkpoint (step-by-step mode only).**
+```json
+app_checkpoint {"message": "Script and pictures are in — have a look before I render.", "project_id": 41}
 ```
+Then `job_wait` it and follow the answer (see Checkpoints).
 
-## Build the Storyboard
-
-Get the structure, then fill it:
-
-```bash
-cuco storyboard scaffold --sections=3 > storyboard.json
+**7. Render.**
+```json
+video_render {"project_id": 41, "style_id": 12}
+→ {"version_id": 388, "job_id": "arr_388", "status": "QUEUED"}
+job_wait {"job_id": "arr_388", "wait_seconds": 45}
 ```
+Renders take minutes (longer stories and heavy styles longer). Keep calling `job_wait` until it
+is done; tell the user once that it's rendering instead of narrating every poll. To stop it:
+`job_cancel`.
 
-Edit `storyboard.json` with your content:
+**8. Look before you announce.**
+```json
+media_frames {"version_id": 388, "count": 8, "sheet": true}
+media_probe  {"target": "<video_path from video_get>", "audio_levels": true}
+```
+Check: every section's picture landed where intended, text is readable, nothing cropped badly, and
+the narration is not silent (`likely_silent: false`; see Narration). Fix and render again if not.
+
+**9. Show it.** `app_show {"version_id": 388}` brings CucoStudio to the front on the new version.
+Tell the user what you made (style, length, sections) and offer the next step: other style, a
+shorter cut, different pictures.
+
+## The user's existing videos
+
+"My new cucostudio video", "my video *How To Make A Style*", "the latest one": these are **stories
+in the app**. Never search the filesystem, Spotlight or writing apps for them.
 
 ```json
-{
-  "sections": [
-    {
-      "text": "Your narration for section one.",
-      "media": [{"filePath": "projects/1/attached_media/image1.jpg", "fileHash": "abc123...", "originalName": "image1.jpg", "fileSize": 12345, "mimeType": "image/jpeg"}],
-      "origin": "text",
-      "story_source": "text",
-      "language": "en",
-      "mute": false
-    }
-  ],
-  "soundtrack_duration": 0
-}
+project_find {"query": "motion designers"}      // fuzzy by name, newest first
+project_find {}                                  // 10 most recent ("my new video")
+storyboard_get {"project_id": 162}
 ```
+- **Several matches?** Users keep variants (`…-written`, `…-recorded`). Say which one you read, or
+  ask if it matters.
+- **Section numbers are the shared vocabulary.** Refer to `[n]` (1-based, in order) when reviewing,
+  so the user can find the line in the app.
+- **Check how each section is voiced before proposing text edits.** `origin: "text"` → the text IS
+  the narration, so edits change what is said. `origin: "audio"`/`"video"` with a `clip_id` → the
+  text is aligned to a recording; editing it changes the captions, not the voice, so flag fixes
+  that would make captions disagree with the recording.
+- Proofreading or reviewing only needs a read. Change the story only when asked.
 
-A media-only section is `"text": ""` with `"origin": "text"` and its `media`. The API
-accepts only `audio`, `video`, `text` or `empty` as `origin` and rejects `"media"`
-with a 422.
+## Editing a story safely
 
-## Commands
+The user edits stories in the app between your edits. Every change is a small op addressed by
+section id, applied all-or-nothing:
 
-```bash
-# 1. Create project
-cuco project create --name "My Video"
-# → ok id=1
-
-# 2. Copy media into project folder
-PROJ=~/Library/Application\ Support/CucoStudio/projects/1
-mkdir -p "$PROJ/attached_media"
-cp image.jpg "$PROJ/attached_media/"
-shasum -a 256 "$PROJ/attached_media/image.jpg"  # get hash for storyboard.json
-
-# 3. Build storyboard.json with media references (see above)
-
-# 4. Upload complete storyboard
-cuco storyboard update 1 --file storyboard.json
-
-# List styles
-cuco --json style list
-
-# Create arrangement with style
-cuco arrangement create 1 --patch-json '{"style_id": 7}'
-# → ok id=42
-
-# Render
-cuco arrangement process 1 42 --render --style-id=7 --wait
-# → ok status=COMPLETED
-
-# Output at:
-# ~/Library/Application Support/CucoStudio/projects/1/arrangements/42/video.mp4
+1. `storyboard_get` first, every time: get the current sections, ids and `revision`.
+2. If `user_editing` is `true`, the user has unsaved edits open right now. **Ask before changing
+   that story.**
+3. Send only the delta, with `expected_revision`:
+```json
+storyboard_edit {"project_id": 41, "expected_revision": "r-19", "ops": [
+  {"op": "update_section", "id": "sec_a1", "text": "Octopuses have nine brains — one per arm, plus a central one."},
+  {"op": "add_section", "after_id": "sec_a1", "text": "Each arm can taste what it touches."},
+  {"op": "move_section", "id": "sec_c3", "before_id": "sec_b2"},
+  {"op": "remove_section", "id": "sec_d4"},
+  {"op": "detach_media", "id": "sec_b2", "media_index": 0},
+  {"op": "update_section", "id": "sec_e5", "mute": true}
+]}
 ```
+4. A revision conflict means the story changed under you: `storyboard_get` again and re-apply
+   only your intended delta. Never rebuild a story from an older copy.
 
-**`--wait` times out at 600s (exit 2, `FAIL timeout=600`) but the render job keeps
-running.** For long videos, poll status via the CLI until it leaves PROCESSING:
+Other ops: `attach_media` (`media` = a `media_ref` from `media_import`), `update_section` with
+`language` (narration language), `set_story_clip` (bind a recorded clip, below).
 
-```bash
-cuco --json arrangement list <PROJECT_ID>   # find your arrangement's "status"
+## Read the style before designing for it
+
+A style is the **brand's style guide**. Any media you choose, generate or describe for a video —
+pictures, diagrams, title art, colours, fonts in annotations, even the narration tone — must come
+from the style you will render with. Don't invent an aesthetic and hope it fits.
+
+From `style_get` (and its poster frames):
+- **Canvas for your media** = the style's media slot: `shot_list` entries with a `frame` (e.g. a
+  1155×777 card, 1080×1080, 600×840, a 1750×500 banner, full-bleed 1440×1080). Sections with media
+  are placed into these shots. Pick or make media at that aspect, or it gets letterboxed/cropped.
+  Most styles **fit** media into the slot (letterbox), some cover-scale it.
+- **Palette roles**: which colour is the background, the ink, the accent. The palette is unordered;
+  decide from the poster. A placeholder palette (all `#ff0000`) means the colours live only in the
+  poster.
+- **Typefaces**: `fonts` are PostScript names. Use the real brand font in anything you draw.
+- **What the style already draws**: captions (word-by-word? where?), frames, HUD bars, logos,
+  texture. Don't duplicate it, and keep your own text out of where captions land.
+- **Text capacity**: text shots have `chars` (max characters shown at once). Short sections read
+  better.
+- **See where media and captions land** before producing a lot of media for a style:
+```json
+style_probe {"style_id": 12, "sections": ["A test line about the size of a real one."],
+             "media_paths": ["/Users/<user>/Pictures/sample.jpg"]}
+→ job; then media_frames {"version_id": <returned version_id>, "times": [2.5]}
 ```
+  (`style_probe` renders in a hidden scratch story that cleans itself up.)
+- **Generated media must look shot for this style.** If you have an image/video generation tool,
+  write one LOOK sentence from the poster (palette as light and colour, texture, mood) plus the
+  caption-safe zone ("the bottom quarter is calm and uncluttered") and paste both verbatim into
+  every prompt, so every shot shares one world. Generators mostly ignore grading words: prefer
+  neutral, well-lit material, check frames with `media_frames`, and confirm the set reads as one
+  world before rendering.
+- **Voice**: a `voice_sample.wav` in the style folder or a `voice_id` in its metadata means the
+  brand has a voice. If your host has a voice tool that can use it, ask the user first.
 
-Poll through the CLI only — never query the app's sqlite database directly; the
-running backend owns it.
+## Writing the storyboard
+
+- **One section = one beat = one picture.** 1–2 sentences, ≈ 4–12 s spoken. Lead with the hook;
+  end on the takeaway. An article becomes 6–15 sections for a 1–2 minute video; don't narrate the
+  whole article — retell it.
+- **The phrase splitter breaks at every period.** "Dr. Eduardo Cabrera" became the caption card
+  "Dr." and then the rest. Write abbreviations out ("Doctor") or drop the period. Longer lines
+  split by length, not at commas, so short sentences give cleaner cards. Phrases under ~0.6 s never
+  settle on screen.
+- **Two levers for pace:**
+  - *Split sections* — tight grip: each section binds its words to exactly the media you chose.
+  - *Stack media in one section* (several `attach_media`) — media cut within the section's
+    duration, but the engine decides the distribution.
+  Split where a specific image must land on a specific line; stack where any of them works.
+- **Media-only section** = empty text + media (a pause, a picture that speaks for itself).
+  CucoStudio derives the section's `origin` from its content; you never set it.
+- **Empty section** (no text, no media) = a brand moment in styles that have one (a logo shot);
+  many brand styles show their logo on an empty last section.
+- **Muted text sections** (`mute: true`) show the text without voice and ignore media length
+  (~2 s for a short line).
+- **Video media keeps its own audio** in the render, mixed under the narration.
+
+## Narration
+
+- Text sections are **voiced by CucoStudio at render time** with its built-in voices — no
+  external TTS needed. Set `language` per section when it isn't the default.
+- **Check every render's audio.** Text-section narration has come out silent (−91 dB) while the
+  app said everything was fine. `media_probe {"target": video_path, "audio_levels": true}` →
+  `likely_silent`, mean volume, silent stretches. A silent or gappy narration: tell the user and
+  check `app_status().transcription`; render again.
+- **Recorded voice-over** (the user's own, or generated by a voice tool you have): import it as
+  the section's clip.
+```json
+media_import {"project_id": 41, "path": "/Users/<user>/Desktop/vo-03.wav",
+              "attach_to_section_id": "sec_c3", "as_story_clip": true}
+```
+  The section's text is then aligned to the recording (captions). To back several sections with one
+  long recording, import it once with `as_story_clip: true` (no section), then
+  `{"op": "set_story_clip", "id": …, "clip_id": <clip_id>, "origin": "audio"}` on each section;
+  CucoStudio aligns each section's text inside it.
+- **One shared clip puts cuts early**: the aligner ends each section 0.1–0.45 s before the voice
+  finishes the line, so the next picture cuts in mid-word (bad on name cards). When a cut must
+  match the line, give each section its own clip (its line, trimmed of silence, padded ~0.12 s
+  before and ~0.4 s after).
+
+## Several styles, several versions
+
+Same story in other styles = one `video_render` per style; each is a version.
+`video_get {"project_id": 41}` lists them with status and `video_path`. Compare two versions with
+`media_frames` at the same `times` on each.
+
+`video_render {"build_only": true}` builds the After Effects project without the final render
+(useful to inspect timing: the built project stays open in AE, and `ae_inspect {"view": "phrases"}`
+lists each section's timing and phrases). That version is then finished — render a new one for the
+video.
+
+## Explainers: generated animation media
+
+For "how X works" videos with no footage, the visuals can be built: a procedural model built piece
+by piece in sync with the narration, or flat diagram "plates", one clip per section.
+**Read [references/generated-animation.md](references/generated-animation.md) first** — it has the
+design rules (cuts, beats, review loop) and the two engines in `templates/`.
+
+- CucoStudio renders them itself (bundled headless Chromium — no terminal, no Node):
+  1. `workspace_open {"name": "moon-explainer", "template": "threejs-explainer"}` (or `"plates-2d"`).
+  2. Write the scene with `workspace_file`: `web/theme.json` (from the style), `web/js/beats.js`
+     (and `scene.js` for 3D), `script/durations.json` = `{"b01": 9.8, …}` seconds per beat.
+  3. Review: `explainer_render {"workspace": "moon-explainer", "stills": [0.2, 0.6, 0.97]}` returns
+     the frames as images. Fix and repeat — stills take seconds.
+  4. Clips: `explainer_render {"workspace": "moon-explainer", "project_id": 162,
+     "attach": {"b01": "<section id>", …}}` → a job (`job_wait`); each clip is imported and attached
+     to its section. Then `video_render`.
+- Alternatives: animated diagrams built in After Effects (`ae-shape-animation` skill), or stills —
+  one diagram/photo per section — when an animated clip isn't worth it.
+- **Every section boundary is a cut.** Design each clip's opening to differ clearly from the
+  previous clip's ending (shot size ≥ 2 steps, angle ≥ 30°, or a different subject), or the cut
+  reads as a jump cut.
+
+## Checkpoints (step-by-step mode)
+
+If the user asked to review as you go ("step by step", "show me before you render", "let me
+check"), pause at natural review points:
+1. script drafted (`project_id`),
+2. media placed (`project_id`, or `section_id` for one section),
+3. first render (`version_id`).
+
+```json
+app_checkpoint {"message": "First render is ready — does the pacing work?", "version_id": 388}
+job_wait {"job_id": "<checkpoint job_id>", "wait_seconds": 45}
+→ {"choice": "continue" | "changes" | "stop", "note": "…"}
+```
+`continue` → go on. `changes` → apply the note, then checkpoint again. `stop` → stop and summarize
+where things are. Keep calling `job_wait` while the user is reviewing. Outside step-by-step mode,
+just `app_show` the result at the end.
 
 ## Gotchas
 
-- **Text-section TTS can be silently empty.** Sections with `origin: text` + `mute: false` are
-  voiced by the local Chatterbox TTS; it has produced −91 dB WAVs with `synthetic_timing: true`
-  while health checks said ok, and the render then had no voice. Run
-  `scripts/check_audio.sh` on every render. For narration that matters, supply your own voice-over
-  as a story clip (`scripts/narrate_story_clip.py`).
-- **Media clips keep their own audio in the render** (mixed under the story track), so generated
-  ambience/SFX (H3) plays as-is; strip it with `-an` only if it fights the voice.
-- **Muted text sections ignore media length** (~2 s for a short line). For timed shots, drive timing with a
-  story clip. `narrate_story_clip.py` takes per-beat `"voice"` (narrator + characters), `"gap"` (hold
-  a pause for a comic beat) and `"say"` (speak something other than the caption).
-- **"AE extension disconnected while awaiting command CREATE_AEP"** marks the arrangement
-  FAILED, but AE keeps building, far slower: 37 min for a 31 s video that rendered in
-  20 s before. The video still lands in `arrangements/<AID>/video.mp4`. Wait for
-  `finalize done` at the end of `logs/ae-build.log` before re-rendering.
-- **Story clip wiring:** put the file at `projects/<PID>/story_clips/<uuid>.<ext>` and set every
-  section to `origin: "audio"`, `story_source: "upload"`, `clip_id: "<uuid>"`. One clip can back
-  all sections; Cuco aligns each section's text inside it.
-- **One shared clip puts cuts early.** With one clip across all sections, the aligner ends each
-  section 0.1–0.45 s before the voice finishes the line, so the next image cuts in mid-word (bad
-  on name cards). When a cut must match the line, give each section its own clip: its line,
-  trimmed of TTS silence and padded (~0.12 s before, ~0.4 s after), at
-  `story_clips/<uuid>.wav`, with a different `clip_id` per section. Then every cut lands in a pause.
-  A worked driver, with per-line TTS caching, QA and export, is in
-  `~/styles/hdc/campaign/make_reels.py` and `review_reels.py`.
-- **The phrase splitter breaks at every period.** "Dr. Eduardo Cabrera" became the subtitle card
-  "Dr." and then the rest. Write abbreviations out ("Doctor") or drop the period. Longer lines split by
-  length, not at commas, so short sentences give cleaner cards. Phrases under ~0.6 s never settle
-  on screen; slow a quick hook with ElevenLabs break tags in `"say"`
-  (`No trays. <break time="0.45s" /> No goo.`).
-- **Section timing** after processing is in `arrangements/<AID>/screenplay.json`
-  (`sections[i].section_in / duration`). `process --no-render` gets it without rendering,
-  BUT it leaves that arrangement `COMPLETED` and read-only (a later `--render` returns 409
-  "already rendered"). Plan on a throwaway arrangement, then create a fresh one to render.
-  The caster re-casts per arrangement (a media-only section went to a different shot on re-plan).
-- **`cuco files copy-local` refuses sources outside allowed dirs** (e.g. `/private/tmp`
-  scratchpads) with 403 ACCESS_DENIED. Copy into `attached_media/<sha256>.<ext>` by hand.
-- **Styles frame media differently.** Some show it in a card or crop, not full frame. Read the
-  media slots (`style_brief.py`) before generating media and match their aspect. After
-  `process`, `screenplay.json` → `sections[i].shot.frame` shows the slot each section got.
-
-## Multiple Styles
-
-Want the same video in different styles? Create multiple arrangements:
-
-```bash
-# Style A
-cuco arrangement create 1 --patch-json '{"style_id": 2}'
-# → ok id=42
-cuco arrangement process 1 42 --render --style-id=2 --wait
-
-# Style B
-cuco arrangement create 1 --patch-json '{"style_id": 7}'
-# → ok id=43
-cuco arrangement process 1 43 --render --style-id=7 --wait
-```
-
-Each arrangement = one version. Never re-render the same arrangement with a different style.
-
-## Media Structure
-
-```json
-{
-  "filePath": "projects/{PROJECT_ID}/attached_media/filename.jpg",
-  "fileHash": "sha256-hash-of-file",
-  "originalName": "filename.jpg",
-  "fileSize": 12345,
-  "mimeType": "image/jpeg"
-}
-```
-
-Get hash: `shasum -a 256 path/to/file.jpg | cut -d' ' -f1`
-
-Two levers for a faster-paced edit:
-
-- **Split sections** — tight grip: each smaller section binds its text to exactly
-  the media you chose, so you control what shows where.
-- **Stack media in one section** — `media` is an array; multiple entries cut
-  within the section's duration, but the engine decides the distribution, so
-  placement is more stochastic.
-
-Splitting is precision, stacking is speed-per-effort. Pick per moment: split for
-lines where a specific image must land on a specific word; stack where any of the
-images works across the line.
-
-## Output
-
-```
-~/Library/Application Support/CucoStudio/projects/{PROJECT_ID}/arrangements/{ARR_ID}/
-├── video.mp4          # Final video
-├── thumbnail.png      # Thumbnail
-└── screenplay.json    # Generated screenplay
-```
+- **A FAILED version** whose error mentions the After Effects extension disconnecting: AE may
+  have crashed or been quit. `app_status`, ask the user to reopen AE if needed, then render again
+  (a new version).
+- **Heavy styles render slowly.** A long story in a procedural style can take well over 10
+  minutes. Keep polling; don't cancel a render because it's slow.
+- **Sections are cast to shots by the engine**: the caster picks a shot per section by media
+  aspect and phrase length, so the same section can land in a different shot in another version.
+- **Silent narration, cut-early clips, abbreviation cards**: see Narration and Writing above.

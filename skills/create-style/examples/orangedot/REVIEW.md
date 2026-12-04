@@ -1,6 +1,6 @@
 # Orangedot review ledger
 
-Style 85, `~/style-dev/orangedot`. Each round has four parts: the trigger, the measurement
+Style 85. Each round has four parts: the trigger, the measurement
 that explains it, the change, and the measurement after. A/B pairs use the same storyboard
 (`e2e-storyboard.json`, project 190, 7 sections, muted) at the app's default trinity.
 

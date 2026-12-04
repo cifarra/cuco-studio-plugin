@@ -13,7 +13,9 @@ pack.
 
 Sourced in Nov 2026 (Adobe, School of Motion, Material, Carbon, NN/g, Disney,
 Netflix/BBC, SMPTE, RED). Read the speed graph, not the value graph: it shows where a
-move is fast. `scope.py curves` draws it from AE, and `scope.py video` measures it from pixels.
+move is fast. Read it as numbers: sample the property at every frame with `ae_run_jsx`
+(`valueAtTime`) and print the distance moved per frame; in a render, compare consecutive frames
+(`media_frames` with `times` one frame apart).
 
 **The curve follows the object.** Easy Ease (speed 0, 33% influence) is rarely right.
 - **Designed arrival** (enter, settle): decelerate. 70–90% incoming influence, short
@@ -191,10 +193,10 @@ Never guess parameter indices: list them. The Fractal Noise snippet that used to
 here set "Evolution" on `-0008`, which is Rotation; Evolution is `-0023`.
 ```javascript
 // every installed effect (category | display name | matchName)
-var e = app.effects; for (var i = 0; i < e.length; i++) $.writeln(e[i].category + " | " + e[i].displayName + " | " + e[i].matchName);
+var e = app.effects, out = []; for (var i = 0; i < e.length; i++) out.push(e[i].category + " | " + e[i].displayName + " | " + e[i].matchName); out.join("\n");
 // params of one effect: add it to a scratch solid and walk e.property(i).matchName / .name
 ```
-Run them through `aectx q`. Parameter dumps for the effects used in the technique
+Run them with `ae_run_jsx` (the last expression is the result). Parameter dumps for the effects used in the technique
 library (Fractal Noise, Turbulent Displace, Gradient Wipe, Displacement Map, Motion
 Tile, Levels, Roughen Edges, Echo, CC Glass, CC RepeTile, Card Dance, CC Particle
 World…) are written into [ae-techniques.md](./ae-techniques.md) and its lab.

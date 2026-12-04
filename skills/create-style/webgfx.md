@@ -1,10 +1,9 @@
 # WebGFX Style Playbook
 
-> **Engine availability**: the WebGFX engine lives on branch
-> `feat/webgfx-fable` (not yet merged to main). Building/verifying a web
-> style requires that branch checked out (the harness imports
-> `cuco_core.engine.render.webgfx.capture`). Design context and routing come
-> from SKILL.md; this file is the engine contract + techniques.
+> **Engine availability**: use this engine only when `app_status().engines` lists it. Today
+> CucoStudio renders styles with After Effects only — build in AE (ae.md) and keep this file as
+> reference for when WebGFX ships. Design context and routing come from SKILL.md; this file is
+> the engine contract + techniques.
 
 **Design comes first:** the world from SKILL.md Step 2 (a material, a process, type
 living in it), not a layout. WebGFX renders with a browser, so the website trap is
@@ -13,15 +12,13 @@ web page. Make the material with a canvas/WebGL shader, SVG filters
 (`feTurbulence` + `feDisplacementMap` are the web's fractal noise and displacement)
 and generated plates in `assets/` (see "Source the material" in SKILL.md).
 
-Reference examples live in `webgfx-styles/` — nine first-party styles, each a
-different register. Full designer docs: `designers-docs/content/webgfx/`
-(anatomy, runtime API). This skill is the operational playbook distilled from
-building all nine.
+This playbook is distilled from building nine first-party web styles, each a different
+register.
 
  — Scaffold
 
 ```
-webgfx-styles/{slug}/
+<styles_home>/{Style Name}/
 ├── style.json
 ├── assets/            # optional shared JS/textures
 └── shots/{shotName}/shot.html + shot.css [+ shot.js]
@@ -121,7 +118,7 @@ FAILS the whole render** — shot.js must be error-free and guarded.
 - **Canvas particle fields**: NEVER draw glow with per-path `shadowBlur`
   every frame (~40× slowdown) — pre-render glow sprites once per
   (size-bucket, color) and `drawImage` blit. See
-  `webgfx-styles/lumen-swarm/assets/swarm.js` for the pattern.
+  the lumen-swarm style for the pattern.
 - **Class-triggered CSS animations** (e.g. on `.is-revealed`) show their END
   state — the runtime seeks all animations to section-local time. Per-word
   motion must come from `--wp`/`--wr` math, not animation-on-class-add.
@@ -132,20 +129,16 @@ FAILS the whole render** — shot.js must be error-free and guarded.
 
 ## Step 4 — Verify (NON-NEGOTIABLE, ≥2 look-and-refine rounds)
 
-Copy `harness.py` from this skill's directory, edit STYLE/shots/palette/
-resolution, then:
-
-```bash
-cd cuco-core && poetry run python /tmp/{slug}-check/check.py
-```
-
-READ the captured JPGs (view them — you can) and judge five moments per shot:
+Write the style folder (in `styles_home`) and register it with `style_add`, then test-render it
+with `style_probe` and look at the frames (`media_frames` on the probe's version) — once
+CucoStudio ships the engine, these tools render web styles like any other. Judge five moments per
+shot:
 - `0.2 / 0.45` — enter mid-flight: is something clearly, tastefully moving?
   Compare the two frames: they must DIFFER (motion is real, not a fade).
 - `1.2 / 2.4` — settled: composition balanced? type confident (be ~30% bolder
   than feels safe)? accent disciplined? media graded into the system?
 - `3.7` — exit departing with intent?
 
-`console errors: []` is mandatory. First drafts are never shipped — the
+A page error during template load fails the whole render: zero console errors is mandatory. First drafts are never shipped — the
 common failures are: type too small, motion only on opacity, accent
 everywhere, media untouched, trinity ignored.

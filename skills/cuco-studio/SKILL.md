@@ -23,8 +23,9 @@ for comparison.
 
 ## Start of every session
 
-1. `app_status()` — read `license.ok`, `after_effects` (installed / running / connected / busy),
-   `transcription`, `styles_home`.
+1. `app_status()` — read `after_effects` (installed / running / connected / busy), `transcription`,
+   `styles_home`. If a call fails with `CUCO_NOT_ACTIVATED`, CucoStudio isn't activated on this Mac:
+   ask the user to open CucoStudio and activate their license, then retry.
 2. **After Effects not connected?** Rendering and every `style_*`/`ae_*` tool that needs AE fails
    with `AE_NOT_CONNECTED`. Tell the user plainly: *"Please open After Effects — CucoStudio's panel
    loads with it — and tell me when it's up."* Then call `app_status()` again.

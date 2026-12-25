@@ -21,6 +21,10 @@ terminal, and you never touch CucoStudio's folders yourself.
 Never re-render "the same version": every `video_render` makes a new one, and old versions stay
 for comparison.
 
+Every new story starts with one **empty version** (`PENDING`, no style). CucoStudio creates it as a
+placeholder; it isn't a render, and nobody started it. Yours are the `version_id`s that
+`video_render` returned.
+
 ## Start of every session
 
 1. `app_status()` — read `after_effects` (installed / running / connected / busy), `transcription`,
@@ -34,7 +38,11 @@ for comparison.
    - Meanwhile keep working: the script, the media and the style choice don't need AE.
 3. **AE busy** (`AE_BUSY`): a render is using After Effects. Wait for it (`job_wait` on that
    render's `job_id`, or tell the user) and retry. Agent AE operations never queue.
-4. Did the user ask to go **step by step**? Then use checkpoints (below).
+4. **Low disk space?** `app_status` → `disk`. If `low` is true, tell the user how much is free
+   before rendering: After Effects' cache can write tens of GB in one render, and a full disk fails
+   it with export error 9988. Clearing the cache affects all their projects, so ask first. (No
+   `disk` field: an older CucoStudio. After a 9988 error, ask the user to check free space.)
+5. Did the user ask to go **step by step**? Then use checkpoints (below).
 
 ## Recipe: "make a video from this article, in style X"
 

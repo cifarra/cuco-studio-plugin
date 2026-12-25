@@ -36,6 +36,7 @@ workspace_open {"name": "doyouplay", "template": "ae-style"}
 3. **Style folder** = `<styles_home>/<Style Name>/`: only what ships (the `.aep`, `footage/`, later
    `poster.gif`). Your builder creates it and saves the `.aep` there with ExtendScript
    (`app.project.save(new File(styleDir + "/Name.aep"))`); `style_add` registers it.
+   Bringing in files you made (drawings, plates)? See "Getting your files into the style folder".
 4. **Test story** = `project_create {"name": "<Style> · test story"}`: brand imagery you bring in
    with `media_import {"url": …}` lands here. You can look at any imported file
    (`media_frames {"target": <absolute_path>}`), and it doubles as media for the end-to-end render.
@@ -46,6 +47,26 @@ workspace_open {"name": "doyouplay", "template": "ae-style"}
 
 Never write into CucoStudio's own data folders; the style folder in `styles_home` and your
 workspace are yours.
+
+### Getting your files into the style folder
+
+Plates you made outside CucoStudio (drawn in your host's sandbox, for example) belong in
+`<styles_home>/<Name>/footage/`. Sort this out **before** you draw a large set:
+
+1. **Your host can reach the user's folders?** Create the style folder first (a short `ae_run_jsx`:
+   `new Folder(d).create(); new Folder(d + "/footage").create()`, with `d` = the style folder), then ask for access to **that folder
+   only** and say what it is for.
+2. **Your host has no folder access at all?** Write each file into the workspace with `workspace_file` (`"encoding": "base64"`,
+   one file per call, 8 MB max), then copy it to `footage/` with `File.copy` in an `ae_run_jsx`
+   script. Draw several pieces on one transparent sheet and crop them in AE to keep the number of
+   files low. Simple shapes are better built as AE shape layers.
+3. **Too many files for that?** Ask the user to drop them into `footage/` themselves.
+
+**An unanswered permission prompt is a no.** Say in the chat what you need and why, carry on with
+work that doesn't depend on it, and wait. Option 2 is not a way around it: use it after a declined or
+unanswered prompt only if the user agrees in the chat. Never route files through another style's folder, or use
+an After Effects script to reach a folder the user hasn't let you into. If a delete is refused, ask;
+don't have After Effects do it.
 
 ## Step 1 — Gather context (understand, don't copy)
 
@@ -486,6 +507,9 @@ style_add {"folder": "<styles_home>/Doyouplay", "name": "Doyouplay"}
 ```
    The validation is the panel's own check (fonts, palette, shot list, missing footage, substitute
    fonts): fix anything it flags and `style_refresh {"style_id": …}` after editing the `.aep`.
+   Run `ae_inspect {"view": "extract"}` right before `validate`, and check that the project named in
+   the result is this style: `validate` reads an extraction, so an old one can pass or fail the
+   wrong file.
    `AE_BUSY` = a render is using AE; wait and retry. Before retrying a failed add, check
    `style_list` — it may have been created.
 4. **Smoke-rendered E2E** through a real story (the cuco-studio skill). The storyboard must cast

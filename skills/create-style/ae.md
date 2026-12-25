@@ -538,7 +538,8 @@ must change the image-making process itself. Every recipe in
 
 ## Visual verification (MANDATORY — the inspector can't see beauty)
 
-1. **Structural pass** (ae-context skill): `ae_inspect` `extract`, then
+1. **Structural pass** (ae-context skill): `ae_inspect` `extract` (again after every edit or
+   project switch; check the project name it returns), then
    `validate` (CucoStudio contract: mainControl effects by name, `{shot}-text` +
    `textBlock`, controller keys, fonts, footage, expression errors),
    `exprs` with `{"errors": true}` (broken/disabled expressions —

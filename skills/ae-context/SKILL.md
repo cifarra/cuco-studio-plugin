@@ -31,7 +31,8 @@ handle).
 | Anything else (a value at t, a one-off question) | `ae_run_jsx {"script": "…"}` — snippets below |
 
 The views (`overview tree exprs wiring validate phrases`) read the latest extraction, not live
-AE: re-run `extract` after any change, or you are reading the past. Scope big projects with
+AE: re-run `extract` after any change or project switch, or you are reading the past. The first line
+of each result names the project it describes; check it's the one you mean, and heed `STALE?`. Scope big projects with
 `comp`/`comps` regexes; output that would be huge is summarized.
 
 Property paths in options and snippets use display names or matchNames joined by `/`:

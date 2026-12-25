@@ -50,23 +50,25 @@ workspace are yours.
 
 ### Getting your files into the style folder
 
-Plates you made outside CucoStudio (drawn in your host's sandbox, for example) belong in
-`<styles_home>/<Name>/footage/`. Sort this out **before** you draw a large set:
+**The folder of the style you are building is yours.** Create, add, replace and delete files in
+`<styles_home>/<Name>/` as the build needs, without asking. Plates you made outside CucoStudio
+(drawn in your host's sandbox, for example) go in its `footage/`. Two ways in:
 
-1. **Your host can reach the user's folders?** Create the style folder first (a short `ae_run_jsx`:
-   `new Folder(d).create(); new Folder(d + "/footage").create()`, with `d` = the style folder), then ask for access to **that folder
-   only** and say what it is for.
-2. **Your host has no folder access at all?** Write each file into the workspace with `workspace_file` (`"encoding": "base64"`,
-   one file per call, 8 MB max), then copy it to `footage/` with `File.copy` in an `ae_run_jsx`
-   script. Draw several pieces on one transparent sheet and crop them in AE to keep the number of
-   files low. Simple shapes are better built as AE shape layers.
-3. **Too many files for that?** Ask the user to drop them into `footage/` themselves.
+- **Your host's own file access.** Create the folder first (a short `ae_run_jsx`:
+  `new Folder(d).create(); new Folder(d + "/footage").create()`, with `d` = the style folder), then
+  open that folder in your host. Do it before you draw a large set, while the user is around to
+  answer a permission prompt.
+- **CucoStudio's tools.** Always available, and the way to go if the host's prompt times out: write
+  each file into the workspace with `workspace_file` (`"encoding": "base64"`, one file per call,
+  8 MB max), then copy it to `footage/` with `File.copy` in an `ae_run_jsx` script. Draw several
+  pieces on one transparent sheet and crop them in AE to keep the number of files low. Simple
+  shapes are better built as AE shape layers.
 
-**An unanswered permission prompt is a no.** Say in the chat what you need and why, carry on with
-work that doesn't depend on it, and wait. Option 2 is not a way around it: use it after a declined or
-unanswered prompt only if the user agrees in the chat. Never route files through another style's folder, or use
-an After Effects script to reach a folder the user hasn't let you into. If a delete is refused, ask;
-don't have After Effects do it.
+A prompt nobody answered doesn't stop the build: switch to CucoStudio's tools and carry on. If the
+user actively says no, ask what they'd prefer.
+
+**Other styles' folders are off limits**, even as a temporary stop on the way to yours, unless the
+user asked you to change that style.
 
 ## Step 1 — Gather context (understand, don't copy)
 

@@ -1,345 +1,164 @@
 ---
 name: source-visuals
-description: Assemble a per-section asset set for a video script/narration — the higher-level routing layer that decides, section by section, between the local image vault (abstract concepts, moods, scenes) and web search (specific people, brands, current events), handles the specific-person licensing reality, and emits a manifest.json. Use when you already have narration split into sections and need one matched asset per section across mixed sources. For plain vault search/curation (no per-section script, no web routing), use the `lupa` skill instead — this skill builds on that engine, it doesn't replace it.
+description: Find one matching picture per section of a video script and put it on the story in CucoStudio — the routing layer that decides, section by section, between web search (specific people, brands, places, current events) and a local image library or the user's own folders (moods, abstract concepts, scenes), handles the specific-person licensing reality, inspects every candidate for space/time/aesthetics fit with the style, imports the winners with media_import onto their sections, and keeps a manifest. Use when a story already has its narration split into sections (or you just wrote it) and needs visuals. Triggers — "find images for my video", "source visuals for these sections", "add pictures to each section", "illustrate this script", "b-roll for my story".
 ---
 
-# Source Visuals
+# Source visuals
 
-## Overview
+Source one image (or clip) per section of a narration, inspect each one for fit across
+**space**, **time** and **aesthetics**, and attach it to its section in CucoStudio.
 
-Source images that match each section of a video narration. Uses a dual-source approach:
-- **lupa** (local): Abstract concepts, moods, aesthetics, visual continuity
-- **Web** (Unsplash): Specific people, places, current events, branded content
+## First: what do you have?
 
-Each asset is inspected for fit across **space**, **time**, and **aesthetics**.
+- **The story**: `project_find` → `storyboard_get` (section ids + texts). Or the sections you just
+  wrote with `project_create` (the `cuco-studio` skill).
+- **The style**: `style_get` → the media slot (`shot_list` entries with a `frame`: its aspect is the
+  canvas your pictures fill), the palette and the poster frames. Pick pictures that live in that
+  look.
+- **Sources**, in order of what's available:
+  - your host's **web search / web fetch** (always the fallback);
+  - a **local image-library tool**, if your host has one (semantic, colour or luminance search over
+    the user's own vault) — use it as the primary source for moods and scenes;
+  - **the user's own folders** (`media_probe {"target": "<folder>"}` lists the files; look with
+    `media_frames`).
 
-## First: Check for lupa
+## Source decision
 
-```bash
-which lupa && lupa info
-```
-
-If lupa exists, use it as primary source. If not, fall back to web-only workflow.
-
-## Source Decision
-
-Analyze each section's text to choose the right source:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│ Section text analysis:                                          │
-│                                                                 │
-│ Contains specific person/brand/event? ──yes──→ WEB SEARCH       │
-│                    │                                            │
-│                   no                                            │
-│                    ↓                                            │
-│ References current events/news? ─────yes──→ WEB SEARCH          │
-│                    │                                            │
-│                   no                                            │
-│                    ↓                                            │
-│ Abstract concept/mood/aesthetic? ────yes──→ LUPA LOCAL          │
-│                    │                                            │
-│                   no                                            │
-│                    ↓                                            │
-│ Generic scene/setting? ──────────────yes──→ LUPA LOCAL          │
-│                    │                                            │
-│                   no                                            │
-│                    ↓                                            │
-│                 WEB SEARCH (fallback)                           │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-**Examples:**
-
-| Section Text | Source | Why |
-|--------------|--------|-----|
-| "The morning sun breaks over mountains" | lupa | Abstract landscape |
-| "Elon Musk announces new venture" | web | Specific person |
-| "A feeling of melancholy pervades" | lupa | Mood/emotion |
-| "The 2026 Olympics opening ceremony" | web | Current event |
-| "Children play in cobblestone streets" | lupa | Generic scene |
-| "The iPhone 17 launch event" | web | Branded content |
-
-## Workflow with lupa
+Analyze each section's text to choose the source:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│ For each section (lupa path):                                   │
-│                                                                 │
-│  1. Extract 2-3 visual concepts from text                       │
-│  2. lupa search "[concepts]" --limit 10 --json                  │
-│  3. Read top candidates to visually inspect                     │
-│  4. Score against space/time/aesthetics                         │
-│  5. If good match → copy to output folder                       │
-│  6. If no match → try similar/color/light OR fall back to web   │
-└─────────────────────────────────────────────────────────────────┘
+Contains a specific person / brand / product / event? ──yes──→ WEB
+                    │ no
+References current events / news? ─────────────────────yes──→ WEB
+                    │ no
+Abstract concept / mood / aesthetic? ──────────────────yes──→ LIBRARY (or WEB stock)
+                    │ no
+Generic scene / setting? ──────────────────────────────yes──→ LIBRARY (or WEB stock)
+                    │ no
+                  WEB (fallback)
 ```
 
-## lupa Search Commands
+| Section text | Source | Why |
+|---|---|---|
+| "The morning sun breaks over mountains" | library / stock | abstract landscape |
+| "Elon Musk announces new venture" | web | specific person |
+| "A feeling of melancholy pervades" | library / stock | mood |
+| "The 2026 Olympics opening ceremony" | web | current event |
+| "Children play in cobblestone streets" | library / stock | generic scene |
+| "The iPhone 17 launch event" | web | branded content |
 
-**Text search (semantic):**
-```bash
-lupa search "mountain sunrise golden hour" --limit 10
+For each section: extract 2–3 visual concepts from the text, search, look at the top candidates,
+score them (below), keep the best, or try different concepts / another source.
+
+## Looking at candidates
+
+You must SEE a picture before choosing it. Bring a candidate into the story without attaching it,
+then look:
+```json
+media_import {"project_id": 41, "url": "https://images.example.org/photo-123.jpg"}
+media_frames {"target": "<absolute_path from the import>", "count": 1}
 ```
+(URL imports may come back as a job: `job_wait` it.) Or look at it with your host's own image view
+if it has one. Candidates you reject stay unattached in the story's media; that's fine.
 
-**Note:** lupa table output truncates long paths. Use Glob to get full path:
-```bash
-# If lupa shows: /Users/ale/images/from_ig/account/12345...
-# Get full path with:
-Glob pattern: **/account/12345*
-```
+### Inspection criteria
 
-**Similar search (find images like a reference):**
-```bash
-lupa similar /path/to/reference.jpg --limit 10 --json
-```
+**Space**
+- Room for the style's captions? Where does the style put text (`style_get` poster frames)?
+- Subject placement (rule of thirds, centered) and the slot's aspect: a 16:9 photo in a square
+  slot loses its sides.
+- Scale matches the narration (intimate vs grand)?
 
-**Color search (find images with specific color):**
-```bash
-lupa color "#FF6B35" --limit 10 --json
-```
-
-**Luminance search (find images in brightness range):**
-```bash
-lupa light --min 0 --max 20 --limit 10   # very dark images
-lupa light --min 40 --max 60 --limit 10  # mid-tones
-lupa light --min 70 --max 100 --limit 10 # bright images
-```
-Note: Luminance is 0-100 scale, not 0-1.
-
-## Visual Composition with lupa
-
-Beyond matching individual sections, use lupa's features to create **visual musicality**:
-
-### Color Continuity
-After selecting first asset, extract its dominant color and use `lupa color` to find harmonious images for subsequent sections:
-
-```
-Section 1: Selected warm sunset image (dominant: #E87D4F)
-Section 2: lupa color "#E87D4F" → maintains warm palette
-Section 3: Transition to cooler tones for contrast
-```
-
-### Luminance Rhythm
-Create visual rhythm through brightness patterns (scale 0-100):
-
-```
-Section 1: Bright opening (lum 70-90)
-Section 2: Darker, introspective (lum 20-40)
-Section 3: Rising action (lum 50-70)
-Section 4: Climax - high contrast
-```
-
-**Tip:** B&W images provide natural contrast in color sequences:
-```
-Section 1: Color (warm golden) → lum 22
-Section 2: B&W (grayscale)     → lum 46 (emotional pause)
-Section 3: Color (warm indoor) → lum 43
-Section 4: Color (ocean blue)  → lum 42
-```
-
-### Visual Motifs with Similar
-When a visual element should recur:
-
-```
-Section 1: Found great mountain image
-Section 5: Callback to mountains → lupa similar /path/to/section-001.jpg
-```
-
-This creates visual "rhymes" in the video.
-
-## Inspection Criteria
-
-### Space Context
-- Room for text overlays?
-- Subject placement (rule of thirds, centered)?
-- Scale matches narration (intimate vs grand)?
-
-### Time Context
-- Era/period matches text?
+**Time**
+- Era/period matches the text?
 - Lighting appropriate (day/night, season)?
 - Timeless or dated?
 
-### Aesthetics
-- Resolution sufficient (1920x1080+)?
-- Color palette fits video tone?
-- Style consistent with other assets?
+**Aesthetics**
+- Resolution sufficient (1920×1080+ for full-bleed slots)?
+- Colour palette fits the style and the neighbouring sections?
+- Consistent with the other assets?
 
-**For lupa results, use Read tool to visually inspect:**
-```
-Read the image at [path] and evaluate:
-1. SPACE: Composition, text overlay room, focal point
-2. TIME: Era, time of day, anachronisms
-3. AESTHETICS: Quality (1-5), color palette, professional fit
-4. FIT: Does this support "[section text]"?
-Verdict: ACCEPT / REJECT / MAYBE
-```
+Verdict per candidate: ACCEPT / REJECT / MAYBE, with one line why.
 
-## Web Search (Fallback)
+## Web search
 
-When lupa doesn't have what you need or content is too specific:
+- **Stock** (Unsplash, Pexels): `site:unsplash.com <concept>`. An Unsplash photo imports directly
+  from its download URL: `https://unsplash.com/photos/<photo-id>/download?force=true`.
+- **Public figures, places, events**: Wikimedia Commons (check each file's licence), official press
+  kits and newsroom pages.
+- Go straight to the web for: specific people, brands, logos, current events, specific locations
+  ("Eiffel Tower at night"), technical/scientific imagery.
 
-**Use Unsplash:**
-```
-Search: site:unsplash.com [specific concept]
-```
+### Specific people: the licensing reality
 
-**Download pattern:**
-```bash
-curl -L -o output/image.jpg \
-  "https://unsplash.com/photos/[photo-id]/download?force=true" \
-  -H "User-Agent: Mozilla/5.0"
-```
+Searching stock sites for specific people (Steve Jobs, celebrities, executives) returns action
+figures, book covers, fan art — not photographs. Real photos of specific people need licensed
+sources (Getty, AP), official press kits, or public-domain/Commons archives with a usable licence.
 
-**When to go directly to web:**
-- Specific people, brands, logos
-- Current events, news imagery
-- Specific locations (e.g., "Eiffel Tower at night")
-- Technical/scientific imagery
-- Anything unlikely in a personal collection
-
-## Specific People: The Licensing Reality
-
-**Problem:** Searching for specific people (Steve Jobs, celebrities, executives) on Unsplash returns:
-- Action figures, toys
-- Book covers with their photo
-- Fan art, drawings
-- NOT actual photographs
-
-**Why:** Portrait rights and licensing. Real photos of specific people require:
-- Getty Images, AP Images (paid licensing)
-- Official press kits
-- Public domain archives
-
-**Solution: Conceptual Alternatives**
-
-When you can't source the actual person, use imagery that evokes their context:
-
+**When you can't source the person, evoke their context:**
 ```
 Narration: "Steve Jobs once said: Stay hungry, stay foolish"
-Can't find: Actual Steve Jobs portrait
-Alternative: Apple device on minimal desk (evokes Apple/innovation)
-            Dark stage with spotlight (evokes keynote presentations)
-            Typography on black (let the quote speak)
+Alternative: an Apple device on a minimal desk (innovation)
+             a dark stage with a spotlight (keynotes)
+             typography on black (let the quote speak — or a text-only section)
 ```
+Record it honestly in the manifest (`limitation_note`). Tell the user which sections use a
+conceptual alternative.
 
-**Document in manifest:**
+## Visual composition: make the set musical
+
+Beyond matching single sections:
+- **Colour continuity.** After the first pick, favour neighbours that share or deliberately answer
+  its dominant colour (warm → warm → a cool contrast at the turn of the story).
+- **Luminance rhythm.** Plan brightness across sections (0–100): bright opening (70–90), a darker
+  introspective beat (20–40), rising action (50–70), a high-contrast climax. A black & white image
+  is a natural pause in a colour sequence.
+- **Motifs.** When an image should recur (a callback to section 1 at the end), find a similar one
+  — a library tool's "similar" search, or a second photo of the same subject.
+
+## Attach and record
+
+Attach the winners:
 ```json
-{
-  "limitation_note": "Specific person requires licensed content. Used conceptual alternative.",
-  "source": "lupa (conceptual alternative)"
-}
+media_import {"project_id": 41, "url": "<winner url>", "attach_to_section_id": "<section id>"}
 ```
+(or, for a candidate already imported: `storyboard_edit` with
+`{"op": "attach_media", "id": "<section id>", "media": <its media_ref>}`). Check `storyboard_get`
+first if the user may be editing (`user_editing: true` → ask).
 
-This is honest about the limitation while providing a usable asset.
-
-## Output Structure
-
-```
-output/
-  section-001-sunrise.jpg
-  section-002-village.jpg
-  section-003-street.jpg
-  manifest.json
-```
-
-**manifest.json:**
+Keep a manifest in a workspace (`workspace_open {"name": "<story>-visuals"}`, `workspace_file` →
+`manifest.json`) so choices are reviewable and repeatable:
 ```json
 {
   "sections": [
-    {
-      "id": 1,
-      "text": "The ocean stretches endlessly...",
-      "asset": "section-001-ocean.jpg",
-      "source": "lupa",
-      "source_query": "dramatic coastline aerial view",
-      "source_path": "/Users/ale/images/from_ig/...",
-      "dimensions": "1440x1725",
-      "inspection_notes": "Quality 4/5, aerial coastal view, room for text",
-      "lum": 22,
-      "palette_note": "warm gold cliffs, deep ocean - establishes palette"
-    },
-    {
-      "id": 2,
-      "text": "A sense of longing fills the air...",
-      "asset": "section-002-longing.webp",
-      "source": "lupa",
-      "source_query": "melancholy mist ethereal",
-      "inspection_notes": "B&W provides emotional pause in color sequence",
-      "lum": 46
-    },
-    {
-      "id": 3,
-      "text": "Steve Jobs once said...",
-      "asset": "section-003-apple.jpg",
-      "source": "lupa (conceptual alternative)",
-      "limitation_note": "Specific person requires licensed content",
-      "inspection_notes": "Apple device on desk evokes innovation context"
-    },
-    {
-      "id": 4,
-      "text": "And so the sea returns...",
-      "asset": "section-004-sea-callback.jpg",
-      "source": "lupa similar",
-      "source_query": "lupa similar section-001-ocean.jpg",
-      "similarity_score": 0.87,
-      "inspection_notes": "Visual callback to section 1, completes sea motif"
-    }
+    {"id": 1, "section_id": "sec_…", "text": "The ocean stretches endlessly...",
+     "source": "web: unsplash", "source_url": "https://unsplash.com/photos/…", "query": "dramatic coastline aerial",
+     "dimensions": "1440x1725", "inspection_notes": "Quality 4/5, aerial coast, room for captions at the bottom",
+     "lum": 22, "palette_note": "warm gold cliffs, deep ocean - establishes palette"},
+    {"id": 3, "section_id": "sec_…", "text": "Steve Jobs once said...",
+     "source": "web: unsplash (conceptual alternative)",
+     "limitation_note": "Specific person requires licensed content", "inspection_notes": "Device on desk evokes the context"}
   ],
   "visual_strategy": {
     "palette_arc": "warm gold → B&W pause → warm indoor → ocean return",
-    "luminance_arc": "22 (dramatic) → 46 (mid) → 43 (warm) → 42 (settling)",
-    "motifs": ["ocean bookends sections 1 and 4 via similar search"],
-    "source_routing": {
-      "lupa_semantic": [1, 2],
-      "lupa_similar": [4],
-      "conceptual_alternative": [3]
-    }
+    "luminance_arc": "22 → 46 → 43 → 42",
+    "motifs": ["ocean bookends sections 1 and 4"]
   }
 }
 ```
 
-## Common Mistakes
+If the user asked to go step by step, `app_checkpoint {"message": "Pictures are on every section
+— have a look before I render.", "project_id": 41}` and follow the answer. Otherwise
+`app_show {"project_id": 41}` when done, and render with the `cuco-studio` skill.
+
+## Common mistakes
 
 | Mistake | Fix |
-|---------|-----|
-| Using web for abstract concepts | lupa handles moods, aesthetics better |
-| Using lupa for specific people/events | These won't exist locally |
-| Expecting web to have specific people | Unsplash has toys/books, not portraits - use conceptual alt |
-| Ignoring visual continuity | Use color/light/similar for cohesion |
-| Accepting first result | Always visually inspect before selecting |
-| Random color palette | Plan palette progression, document in manifest |
-| Not using `similar` for callbacks | Creates powerful visual rhymes (0.8+ similarity) |
-| Forgetting path truncation | Use Glob to get full path from truncated lupa output |
-| Wrong luminance scale | It's 0-100, not 0-1 |
-
-## Quick Reference
-
-| Task | Tool | Command |
-|------|------|---------|
-| Check lupa | Bash | `which lupa && lupa info` |
-| Semantic search | Bash | `lupa search "concept" --limit 10` |
-| Similar images | Bash | `lupa similar /path.jpg --limit 10` |
-| Color search | Bash | `lupa color "#hex" --limit 10` |
-| Light search | Bash | `lupa light --min 20 --max 40 --limit 10` |
-| Get full path | Glob | `**/folder/prefix*` (lupa truncates paths) |
-| Inspect local | Read | View image file directly |
-| Web search | WebSearch | `site:unsplash.com [concept]` |
-| Inspect web | WebFetch | Fetch photo page + prompt |
-| Copy local | Bash | `cp /source/path output/name.jpg` |
-| Download web | Bash | `curl -L -o output/name.jpg "url"` |
-
-## Usage
-
-```
-I have this narration split into sections:
-
-1. "The morning sun breaks over the mountain ridge..."
-2. "In the valley below, a small village awakens..."
-3. "Meanwhile, tech mogul announces breakthrough..."
-4. "But in nature, time moves differently..."
-
-Find matching video assets. Use lupa for abstract/scenic content,
-web for specific people/events. Create visual continuity through
-color and luminance choices.
-```
+|---|---|
+| Choosing without looking | Always `media_frames` (or view) a candidate before accepting it |
+| Stock sites for specific people/events | They return toys and fan art — use licensed/official/Commons sources or a conceptual alternative |
+| Ignoring the style's media slot | Match the slot's aspect from `style_get`, or the subject gets cropped |
+| Ignoring visual continuity | Plan palette and luminance arcs across sections |
+| Accepting the first result | Compare 3+ candidates per section |
+| Unlicensed images in a client video | Note the source and licence of every pick in the manifest |

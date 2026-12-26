@@ -1,5 +1,6 @@
 // Worked example: a flapping bird that flies across the comp.
-// Run with:  scripts/ae-run.sh examples/bird.jsx
+// Run with:  ae_run_jsx {"script": <this file's text>}  (or write it to a workspace and pass workspace + file)
+// The IIFE's return value comes back as the tool's result.
 // Demonstrates: shape layers (ellipse + custom path), fills, a null controller,
 // parenting, back-to-front build order, and animation via expressions.
 (function buildBird() {
@@ -77,5 +78,5 @@
     tail.property("ADBE Transform Group").property("ADBE Rotate Z").expression = "6*Math.sin(time*11 + 1.0);";
 
     app.endUndoGroup();
-    aeWrite("Bird Animation created: " + comp.numLayers + " layers, " + DUR + "s @ " + FPS + "fps.");
+    return "Bird Animation created: " + comp.numLayers + " layers, " + DUR + "s @ " + FPS + "fps.";
 })();

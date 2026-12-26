@@ -6,13 +6,13 @@
 // It reuses an existing mainComp, so running it inside your style project previews every
 // technique in YOUR palette and trinity. It never saves the project.
 //
-//   aectx run ae-techniques-lab.jsx --args '{"img":"/abs/photo.jpg","vid":"/abs/clip.mp4"}'
-//   aectx run ae-techniques-lab.jsx --args '{"img":"...","only":"soak,print"}'
-//   aectx frames --comp lab-soak --t 0.7,1.2,2.0,3.2,4.5 --sheet
+//   ae_run_jsx {"workspace": "lab", "file": "ae-techniques-lab.jsx", "args": {"img": "/abs/photo.jpg", "vid": "/abs/clip.mp4"}}
+//   ae_run_jsx {... "args": {"img": "...", "only": "soak,print"}}
+//   ae_inspect {"view": "frames", "options": {"comp": "lab-soak", "times": [0.7, 1.2, 2.0, 3.2, 4.5]}}
 //
 // img: any photo (soak plate, glass backdrop, print). vid: any clip with luminance movement
 // (clouds, ink, smoke) for the plate-driven reveal. Without them, those parts are skipped.
-var A = AECTX.args || {};
+var A = (typeof CUCO !== "undefined" && CUCO.args) ? CUCO.args : {};
 var W = 1080, H = 1920, FPS = 30, DUR = 5;
 var FONT = A.font || "Newsreader60pt-Regular";
 var ONLY = A.only ? ("," + A.only + ",") : "";
@@ -436,4 +436,4 @@ if (want("plate") && A.vid) {
     log.push("plate ok");
 }
 
-AECTX.out(log.join("\n"));
+log.join("\n");

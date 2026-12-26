@@ -2,7 +2,7 @@
 
 ## Brief (context)
 
-**Source.** One style frame (`assets/images/styleframe.png`, 1698×1700): a square
+**Source.** One style frame (1698×1700): a square
 poster of oversized capital letters (M O O G L O N) piled on a sunflower-yellow field.
 No brand, no copy. The frame is the whole brief.
 

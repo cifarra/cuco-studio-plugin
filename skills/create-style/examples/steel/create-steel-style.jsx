@@ -11,7 +11,11 @@ app.beginSuppressDialogs();
 var log = [];
 function L(s) { log.push(s); }
 
-var OUT_AEP = "/Users/ale/style-dev/steel/steel.aep";
+// Run: ae_run_jsx {"workspace": "steel", "file": "create-steel-style.jsx", "args": {"style_dir": "<styles_home>/Steel"}}
+// Clears the OPEN project (clean re-run), builds the style and saves <style_dir>/steel.aep. The log comes back as the result.
+var STEEL_ARGS = (typeof CUCO !== "undefined" && CUCO.args) ? CUCO.args : {};
+if (STEEL_ARGS.style_dir && !new Folder(STEEL_ARGS.style_dir).exists) new Folder(STEEL_ARGS.style_dir).create();
+var OUT_AEP = STEEL_ARGS.style_dir ? STEEL_ARGS.style_dir + "/steel.aep" : null;   // no style_dir = build only, never save
 var W = 1080, H = 1920, FPS = 30, DUR = 10;
 var FONT_D = "BigShouldersDisplay-Light";
 var FONT_M = "MonaspaceNeon-WideRegular";
@@ -1028,11 +1032,10 @@ try {
     }
     L("expression issues: " + bad.length);
     for (var bi = 0; bi < bad.length && bi < 30; bi++) L("  " + bad[bi]);
-    app.project.save(new File(OUT_AEP));
-    L("saved " + OUT_AEP);
+    if (OUT_AEP) { app.project.save(new File(OUT_AEP)); L("saved " + OUT_AEP); } else { L("not saved (no args.style_dir)"); }
 } catch (e) {
     try { app.endUndoGroup(); } catch (e2) {}
     L("ERROR line " + e.line + ": " + e.toString());
 }
 app.endSuppressDialogs(false);
-aeWrite(log.join("\r\n"));
+log.join("\r\n");

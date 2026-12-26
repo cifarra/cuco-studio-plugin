@@ -1,8 +1,8 @@
-# aectx dump schema `aectx/2`
+# AE extraction schema `aectx/2`
 
-Written by `jsx/extract.jsx` (`aectx extract`) to `~/.cache/aectx/dumps/<sha1(path)[:16]>.json`.
-`~/.cache/aectx/dumps/latest.json` points to the most recent extraction.
-Fixtures: `tests/fixtures/steel.json.gz` (style template, 6 shots) and `tests/fixtures/arr746.json.gz` (a director-built CucoStudio arrangement, 7 text-only sections).
+What `ae_inspect {"view": "extract"}` captures from the project open in After Effects, and what the
+offline views (`overview`, `tree`, `exprs`, `wiring`, `validate`, `phrases`) read. You never get the
+raw dump (2–3 MB); this file tells you what the views can see and how values are encoded.
 
 ```
 {
@@ -62,7 +62,7 @@ One record per leaf property that has an expression (enabled OR disabled), keyfr
   "x":    "expression source",                // present when the property has an expression
   "xOn":  false,                              // present only when the expression is DISABLED
   "xErr": "error text",                       // present when AE reports an expression error (after forcing one evaluation)
-  "vPost": value                              // only with extract --post
+  "vPost": value                              // only when extracted with options {"post": true}
 }
 ```
 A property that could not be read is `{path, mn, error}` (counted in `meta.stats.propErrors`); a value that
